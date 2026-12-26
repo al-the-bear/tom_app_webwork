@@ -499,6 +499,34 @@
             "edit"
           ]
         }
+      },
+      "generic": {
+        "itemEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addTypeButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeTypeIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addExtensionButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cancelButton": {},
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
       }
     },
     "tom_calendar_ui": {
@@ -2071,7 +2099,8 @@
           "searchTab": {},
           "workspaceTab": {},
           "boardsTab": {},
-          "collaborationTab": {}
+          "collaborationTab": {},
+          "linksTab": {}
         },
         "configurationPanel": {},
         "configuration": {
@@ -2580,6 +2609,14 @@
         "levelSelect": {},
         "operationField": {},
         "copyButton": {}
+      },
+      "items": {
+        "allFieldsButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "showInAreaButton": {}
       }
     },
     "tom_forge_quest_view": {

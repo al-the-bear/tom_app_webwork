@@ -1139,6 +1139,459 @@
         "one": "1 guideline aspect",
         "other": "${count} guideline aspects"
       }
+    },
+    "generic": {
+      "headingText": {
+        "label": "All fields"
+      },
+      "groups": {
+        "identityText": {
+          "label": "Identity and types"
+        },
+        "textText": {
+          "label": "Text"
+        },
+        "classificationText": {
+          "label": "Classification"
+        },
+        "planningText": {
+          "label": "Planning"
+        },
+        "dependenciesText": {
+          "label": "Dependencies"
+        },
+        "linksText": {
+          "label": "People and links"
+        },
+        "contextText": {
+          "label": "Source and notes"
+        },
+        "provenanceText": {
+          "label": "Provenance"
+        },
+        "bodyText": {
+          "label": "Body"
+        },
+        "containerText": {
+          "label": "Children"
+        },
+        "peopleText": {
+          "label": "People"
+        },
+        "mailText": {
+          "label": "Mail"
+        },
+        "issueText": {
+          "label": "Issue"
+        },
+        "workflowText": {
+          "label": "Workflow"
+        }
+      },
+      "types": {
+        "todoText": {
+          "label": "Todo"
+        },
+        "reminderText": {
+          "label": "Reminder"
+        },
+        "issueText": {
+          "label": "Issue"
+        },
+        "dependencyChangeText": {
+          "label": "Dependency change"
+        },
+        "journalEntryText": {
+          "label": "Journal entry"
+        },
+        "mindmapNodeText": {
+          "label": "Mindmap node"
+        },
+        "emailText": {
+          "label": "Email"
+        },
+        "fromJournalText": {
+          "label": "from a membership in a journal"
+        },
+        "fromMindmapText": {
+          "label": "from a home in or a membership of a mindmap"
+        },
+        "fromMailText": {
+          "label": "from the mail extension"
+        }
+      },
+      "status": {
+        "notStartedText": {
+          "label": "Not started"
+        },
+        "inProgressText": {
+          "label": "In progress"
+        },
+        "blockedText": {
+          "label": "Blocked"
+        },
+        "decisionNeededText": {
+          "label": "Decision needed"
+        },
+        "failedText": {
+          "label": "Failed"
+        },
+        "waitingForRepeatText": {
+          "label": "Waiting for repeat"
+        },
+        "groupText": {
+          "label": "Group"
+        },
+        "noneText": {
+          "label": "Not a todo"
+        },
+        "completedText": {
+          "label": "Completed"
+        },
+        "cancelledText": {
+          "label": "Cancelled"
+        }
+      },
+      "priority": {
+        "noneText": {
+          "label": "No priority"
+        },
+        "lowText": {
+          "label": "Low"
+        },
+        "mediumText": {
+          "label": "Medium"
+        },
+        "highText": {
+          "label": "High"
+        },
+        "criticalText": {
+          "label": "Critical"
+        }
+      },
+      "fields": {
+        "idText": {
+          "label": "Id"
+        },
+        "refText": {
+          "label": "Reference to the record"
+        },
+        "titleText": {
+          "label": "Title"
+        },
+        "summaryText": {
+          "label": "Summary"
+        },
+        "descriptionText": {
+          "label": "Description"
+        },
+        "categoriesText": {
+          "label": "Categories"
+        },
+        "tagsText": {
+          "label": "Tags"
+        },
+        "statusText": {
+          "label": "Status"
+        },
+        "priorityText": {
+          "label": "Priority"
+        },
+        "flagText": {
+          "label": "Flagged"
+        },
+        "startText": {
+          "label": "Start"
+        },
+        "dueText": {
+          "label": "Due"
+        },
+        "estimateText": {
+          "label": "Estimate"
+        },
+        "remindersText": {
+          "label": "Reminders"
+        },
+        "repeatText": {
+          "label": "Repeat"
+        },
+        "nextRepeatText": {
+          "label": "Next repetition"
+        },
+        "repeatCountText": {
+          "label": "Times repeated"
+        },
+        "remindText": {
+          "label": "Keep reminding"
+        },
+        "nextRemindText": {
+          "label": "Next reminder"
+        },
+        "remindCountText": {
+          "label": "Reminders sent"
+        },
+        "completedDateText": {
+          "label": "Completed on"
+        },
+        "completedByText": {
+          "label": "Completed by"
+        },
+        "dependenciesText": {
+          "label": "Dependencies"
+        },
+        "blockedByText": {
+          "label": "Blocked by"
+        },
+        "blockingText": {
+          "label": "Blocking"
+        },
+        "blockedUntilText": {
+          "label": "Blocked until"
+        },
+        "comprisedOfText": {
+          "label": "Members"
+        },
+        "assigneesText": {
+          "label": "Assignees"
+        },
+        "membershipsText": {
+          "label": "Memberships"
+        },
+        "referencesText": {
+          "label": "External links"
+        },
+        "relatedText": {
+          "label": "Related items"
+        },
+        "sourceText": {
+          "label": "Source"
+        },
+        "notesText": {
+          "label": "Notes"
+        },
+        "createdText": {
+          "label": "Created"
+        },
+        "updatedText": {
+          "label": "Updated"
+        },
+        "authorText": {
+          "label": "Author"
+        },
+        "editedByText": {
+          "label": "Edited by"
+        },
+        "bodyTypeText": {
+          "label": "Body type"
+        },
+        "bodyText": {
+          "label": "Body"
+        },
+        "presentationText": {
+          "label": "Presentation"
+        },
+        "templateText": {
+          "label": "Template"
+        },
+        "childrenText": {
+          "label": "Children"
+        },
+        "peopleText": {
+          "label": "People"
+        },
+        "mailText": {
+          "label": "Mail"
+        },
+        "issueText": {
+          "label": "Issue"
+        },
+        "decisionsText": {
+          "label": "Decisions"
+        },
+        "userActionText": {
+          "label": "Yours to do"
+        },
+        "scopeText": {
+          "label": "Scope"
+        },
+        "workAnalysisText": {
+          "label": "Work analysis"
+        },
+        "executionRoleText": {
+          "label": "Execution role"
+        },
+        "qaRoleText": {
+          "label": "QA role"
+        },
+        "orchestrationRoleText": {
+          "label": "Orchestration role"
+        },
+        "bundleIdText": {
+          "label": "Bundle"
+        },
+        "roleText": {
+          "label": "Role"
+        },
+        "guidelinesText": {
+          "label": "Guidelines"
+        },
+        "guidelinesTextText": {
+          "label": "Guidelines text"
+        },
+        "profileText": {
+          "label": "Profile"
+        },
+        "chatVariablesText": {
+          "label": "Chat variables"
+        },
+        "revisioningModeText": {
+          "label": "Revisioning mode"
+        },
+        "reviewText": {
+          "label": "Review"
+        },
+        "productText": {
+          "label": "Product"
+        },
+        "groupKindText": {
+          "label": "Group kind"
+        },
+        "releaseText": {
+          "label": "Release"
+        },
+        "releasePhaseText": {
+          "label": "Release phase"
+        },
+        "changeItemText": {
+          "label": "Change item"
+        },
+        "workTypeText": {
+          "label": "Work type"
+        },
+        "phasesText": {
+          "label": "Phases"
+        },
+        "generatedText": {
+          "label": "Generated"
+        },
+        "reviewRoundText": {
+          "label": "Review round"
+        },
+        "reworkRoundText": {
+          "label": "Rework round"
+        },
+        "specText": {
+          "label": "Specification"
+        },
+        "originCorrelationIdText": {
+          "label": "Origin correlation id"
+        },
+        "internalCorrelationIdText": {
+          "label": "Internal correlation id"
+        },
+        "remindTargetText": {
+          "label": "Reminder target"
+        },
+        "remindPromptText": {
+          "label": "Reminder prompt"
+        },
+        "derivedFromText": {
+          "label": "Derived from"
+        },
+        "feedbackSourceText": {
+          "label": "Feedback source"
+        },
+        "filedByText": {
+          "label": "Filed by"
+        },
+        "onDoneText": {
+          "label": "When done"
+        },
+        "onEventText": {
+          "label": "On events"
+        },
+        "migratedFromText": {
+          "label": "Migrated from"
+        },
+        "processesText": {
+          "label": "Processes"
+        },
+        "lastAnswerText": {
+          "label": "Last answer"
+        },
+        "resourcesText": {
+          "label": "Resources"
+        },
+        "claimHoldText": {
+          "label": "Hold claims"
+        },
+        "claimFreeText": {
+          "label": "Free claims"
+        },
+        "dueRemindedText": {
+          "label": "Due reminder sent"
+        },
+        "archivedText": {
+          "label": "Archived on"
+        },
+        "deletedText": {
+          "label": "Deleted on"
+        }
+      },
+      "hiddenText": {
+        "label": "Hidden"
+      },
+      "dateHintText": {
+        "label": "yyyy-MM-dd"
+      },
+      "invalidMessage": {
+        "text": "Not kept: ${error}"
+      },
+      "identityMessage": {
+        "text": "The item's identity; it does not change."
+      },
+      "derivedMessage": {
+        "text": "Derived from the items blocked by this one."
+      },
+      "readOnlyMessage": {
+        "text": "The item's home is read-only: nothing can be changed here."
+      },
+      "concealedMessage": {
+        "text": "A password item: its values are not shown."
+      },
+      "notInDocumentMessage": {
+        "text": "Not stored in documents"
+      },
+      "notInTodoFileMessage": {
+        "text": "Not stored in todo files"
+      },
+      "notInCollaborationMessage": {
+        "text": "Not stored in the collaboration file"
+      },
+      "notInIssuesMessage": {
+        "text": "Not stored in GitHub issues"
+      },
+      "notInMailMessage": {
+        "text": "Not stored in the mail store"
+      },
+      "notInStoreMessage": {
+        "text": "Not stored where this item is kept"
+      },
+      "addTypeButton": {
+        "label": "Add ${type}"
+      },
+      "removeTypeIconButton": {
+        "tooltip": "Remove this type"
+      },
+      "addExtensionButton": {
+        "label": "Add ${extension}"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "saveButton": {
+        "label": "Save"
+      }
     }
   },
   "tom_calendar_ui": {
@@ -4579,6 +5032,9 @@
       "missingDependencyText": {
         "label": "${item} depends on ${missing}, which is not in this document"
       },
+      "ringingWhenDoneText": {
+        "label": "${item} is finished but still rings: a reminder or a reminding rule is left on it"
+      },
       "dependencyCycleText": {
         "label": "Dependency cycle: ${items}"
       }
@@ -5567,6 +6023,9 @@
         },
         "welcomeText": {
           "label": "Open or create a document to begin."
+        },
+        "linksTab": {
+          "text": "Links"
         }
       },
       "configuration": {
@@ -7105,6 +7564,52 @@
       },
       "teamsComingText": {
         "label": "Teams come with team messaging: the Webwork teams you belong to, and their tokens, will be listed here."
+      }
+    },
+    "items": {
+      "allFieldsButton": {
+        "label": "All fields"
+      },
+      "showInAreaButton": {
+        "label": "Show in its area"
+      },
+      "links": {
+        "emptyText": {
+          "label": "Select an item to see where it appears and what it names."
+        },
+        "missingText": {
+          "label": "Not found in the open documents"
+        },
+        "homeText": {
+          "label": "Home"
+        },
+        "listsText": {
+          "label": "Lists"
+        },
+        "journalsText": {
+          "label": "Journals"
+        },
+        "mindmapsText": {
+          "label": "Mindmaps"
+        },
+        "boardsText": {
+          "label": "Boards"
+        },
+        "calendarDaysText": {
+          "label": "Calendar days"
+        },
+        "documentsText": {
+          "label": "Documents"
+        },
+        "dependenciesText": {
+          "label": "Dependencies"
+        },
+        "blockedByText": {
+          "label": "Blocked by"
+        },
+        "contactsText": {
+          "label": "Contacts"
+        }
       }
     }
   }
