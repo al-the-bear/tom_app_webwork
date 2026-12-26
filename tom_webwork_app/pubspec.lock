@@ -1391,6 +1391,13 @@ packages:
       relative: true
     source: path
     version: "0.3.0"
+  tom_configuration_ui:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules_forge/tom_configuration_ui"
+      relative: true
+    source: path
+    version: "0.3.0"
   tom_contacts_model:
     dependency: transitive
     description:
