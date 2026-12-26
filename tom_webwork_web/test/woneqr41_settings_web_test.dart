@@ -59,7 +59,13 @@ void main() {
         ),
         findsNothing,
       );
-      expect(find.byKey(const Key('webwork-settings-layout')), findsOneWidget);
+      // The live layout can still be reset.
+      expect(
+        find.byKey(
+          const ValueKey('forge.configuration.tile.webwork.layout/layout'),
+        ),
+        findsOneWidget,
+      );
     },
   );
 }

@@ -23,7 +23,7 @@ and indicator is bound as a user sees it. Its shots are `shell_*.png`:
 | Shots | What they are |
 | --- | --- |
 | `shell_explorer`, `_search`, `_categories`, `_boards`, `_collaboration` | the activity areas, a text section open |
-| `shell_configuration`, `shell_account` | the Configuration area's tiles in one column in a 1280×4400 window; the Account area's identity, tokens and teams |
+| `shell_configuration`, `shell_account` | the Configuration area's tiles in one column in a 1280×4400 window, the typed groups with their state lines; the Account area's identity, tokens and teams |
 | `shell_configuration_phone_scale2` | the Configuration entry of the phone's drawer at text scale 2.0 |
 | `shell_status_*` | the status line: no document, modified, conflicts, offline with a pending commit, key required, AI unavailable |
 | `shell_iconbar_*` | the icon bar with a text body focused (formatting live) and with a sheet open (formatting off) |

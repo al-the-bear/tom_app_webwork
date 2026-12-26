@@ -2372,6 +2372,8 @@
       "configuration": {
         "webworkPreferencesPanel": {
           "preferencesSection": {},
+          "stateField": {},
+          "reportUnsavedSwitch": {},
           "themeModeSelect": {},
           "defaultCategoriesField": {}
         },
@@ -2381,6 +2383,8 @@
             "remindersSection": {},
             "historySection": {}
           },
+          "stateField": {},
+          "reportUnsavedSwitch": {},
           "remindersPanelSwitch": {},
           "remindersSystemSwitch": {},
           "calendarPanelSwitch": {},
@@ -2404,40 +2408,105 @@
         },
         "webworkIdentityPanel": {
           "identitySection": {},
+          "stateField": {},
+          "reportUnsavedSwitch": {},
           "authorIdField": {},
           "displayNameField": {}
         },
         "webworkAppearancePanel": {
           "appearanceSection": {},
+          "stateField": {},
+          "reportNoteSwitch": {},
           "themeOverrideSelect": {}
         },
         "webworkFormulaPanel": {
           "formulaSection": {},
+          "stateField": {},
           "backendSelect": {}
+        },
+        "webworkSyncPanel": {
+          "syncSection": {
+            "backoffSection": {}
+          },
+          "stateField": {},
+          "enabledSwitch": {},
+          "pollIntervalField": {},
+          "targetsField": {},
+          "directionsField": {},
+          "backoffThrottleField": {},
+          "backoffBlockField": {},
+          "backoffJitterField": {},
+          "availableSyncSwitch": {}
+        },
+        "webworkAiPanel": {
+          "aiSection": {},
+          "stateField": {},
+          "enabledSwitch": {},
+          "semanticSearchSwitch": {},
+          "foldersField": {},
+          "hostedWorkspaceSelect": {},
+          "nodePathField": {},
+          "availableNodeSwitch": {}
+        },
+        "webworkScriptingPanel": {
+          "scriptingSection": {
+            "fullSection": {},
+            "agentSection": {}
+          },
+          "stateField": {},
+          "fullAgentsApiSwitch": {},
+          "fullAllowSaveSwitch": {},
+          "fullDcliBridgesSwitch": {},
+          "fullTimeoutField": {},
+          "agentAgentsApiSwitch": {},
+          "agentAllowSaveSwitch": {},
+          "agentDcliBridgesSwitch": {},
+          "agentTimeoutField": {}
+        },
+        "webworkAgentToolsPanel": {
+          "agentToolsSection": {},
+          "stateField": {},
+          "enabledSwitch": {},
+          "allowWriteSwitch": {},
+          "allowedTypesField": {},
+          "scriptStepsField": {},
+          "scriptSecondsField": {},
+          "auditDaysField": {},
+          "viewAuditButton": {},
+          "availableScriptsSwitch": {}
+        },
+        "webworkCachePanel": {
+          "cacheSection": {},
+          "stateField": {},
+          "quotaField": {},
+          "encryptedSwitch": {},
+          "clearButton": {},
+          "availableClearSwitch": {}
+        },
+        "webworkLayoutPanel": {
+          "layoutSection": {},
+          "resetButton": {}
+        },
+        "webworkAiTrailPanel": {
+          "aiTrailSection": {},
+          "stateField": {},
+          "autoOpenSwitch": {},
+          "directoryField": {},
+          "availableDirectorySwitch": {}
+        },
+        "webworkLogsPanel": {
+          "logsSection": {},
+          "stateField": {},
+          "levelSelect": {},
+          "revealButton": {}
         },
         "webworkLocationsPanel": {
           "locationsSection": {},
           "locationsField": {}
         },
-        "webworkSyncPanel": {
-          "syncSection": {},
-          "syncField": {}
-        },
         "webworkCollaborationPanel": {
           "collaborationSection": {},
           "collaborationField": {}
-        },
-        "webworkAiPanel": {
-          "aiSection": {},
-          "aiField": {}
-        },
-        "webworkScriptingPanel": {
-          "scriptingSection": {},
-          "scriptingField": {}
-        },
-        "webworkAgentToolsPanel": {
-          "agentToolsSection": {},
-          "agentToolsField": {}
         },
         "webworkKeysPanel": {
           "keysSection": {
@@ -2454,25 +2523,9 @@
             "secret"
           ]
         },
-        "webworkCachePanel": {
-          "cacheSection": {},
-          "cacheField": {}
-        },
         "webworkDeviceLocationsPanel": {
           "deviceLocationsSection": {},
           "deviceLocationsField": {}
-        },
-        "webworkLayoutPanel": {
-          "layoutSection": {},
-          "layoutField": {}
-        },
-        "webworkAiTrailPanel": {
-          "aiTrailSection": {},
-          "aiTrailField": {}
-        },
-        "webworkLogsPanel": {
-          "logsSection": {},
-          "logsField": {}
         },
         "webworkTokensPanel": {
           "tokensSection": {

@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The typed settings groups (webwork 06_woneb17, D4 §5): the Configuration goldens show Sync, AI, Scripting, Agents, Cache, Layout, AI trail and Log as typed tiles with their state lines.
 - The settings are the Configuration and Account areas (webwork 06_woneb10, D4 §2.1): the root mounts `tom_configuration_ui`'s texts, binds `persistNotificationSettings`; the shell goldens show the two areas' tiles.
 - Today's AI runs from the bottom panel's AI tab (webwork 06_woneb9, D4 §2.11); the trail goldens and the trail flow show it there, resized by the bottom panel's separator.
 - The session log (webwork 06_woneb8, D4 §2.11): `main` binds `WebworkSessionLog` over the rolling file, so the bottom panel's Output shows the session's events beside the file.

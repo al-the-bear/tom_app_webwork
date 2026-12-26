@@ -5499,74 +5499,6 @@
         "crashText": {
           "label": "The install failed unexpectedly: ${type}."
         }
-      },
-      "settings": {
-        "headingText": {
-          "label": "AI"
-        },
-        "rescanText": {
-          "label": "Look for VS Code windows again"
-        },
-        "useText": {
-          "label": "Use AI"
-        },
-        "enabledText": {
-          "label": "AI actions are offered where a backend can serve them."
-        },
-        "disabledText": {
-          "label": "Every AI action is hidden, whether or not one is reachable."
-        },
-        "folderRuleText": {
-          "label": "Rule set here."
-        },
-        "folderInheritsText": {
-          "label": "No rule here; follows the folder that contains it."
-        },
-        "anyWindowText": {
-          "label": "Whichever VS Code window answers"
-        },
-        "anyWindowHintText": {
-          "label": "Right when only one window runs a CLI server."
-        },
-        "portsText": {
-          "label": "Answering on ports ${ports|join} — two windows, and a pin cannot tell them apart"
-        },
-        "portText": {
-          "label": "Answering on port ${port}"
-        },
-        "staleText": {
-          "label": "Not answering now. Kept, because settings are often edited with the editor closed — but AI will be unavailable until a window reports this workspace."
-        },
-        "noWindowText": {
-          "label": "No VS Code window is answering"
-        },
-        "noWindowHintText": {
-          "label": "The CLI server does not start with the editor: run the Tom extension's \"Start CLI Server\" command in the window you want to use, then look again."
-        },
-        "nodeHeadingText": {
-          "label": "Node.js for the AI server"
-        },
-        "nodeHintText": {
-          "label": "Found automatically: PATH, nvm, Homebrew, /usr/local — or a path to node"
-        },
-        "nodePickText": {
-          "label": "Choose the node executable"
-        },
-        "nodeDiscoverText": {
-          "label": "Discover"
-        },
-        "nodeFoundText": {
-          "label": "Node.js found"
-        },
-        "nodeMissingText": {
-          "label": "No Node.js ${floor} or newer found"
-        },
-        "unsavedText": {
-          "label": "This choice is not saved"
-        },
-        "unsavedHintText": {
-          "label": "It applies now, but there is nowhere to keep it until this workspace has a key for its settings file."
-        }
       }
     },
     "areas": {
@@ -6257,6 +6189,15 @@
         "defaultCategoriesField": {
           "label": "Default categories",
           "helper": "The categories a new document starts with."
+        },
+        "stateField": {
+          "label": "State"
+        },
+        "reportUnsavedSwitch": {
+          "label": "Not saved"
+        },
+        "unsavedMessage": {
+          "text": "Applied, but not saved: the next start uses the old values."
         }
       },
       "webworkNotificationsPanel": {
@@ -6332,6 +6273,15 @@
         },
         "historyEntriesField": {
           "label": "Keep at most entries"
+        },
+        "stateField": {
+          "label": "State"
+        },
+        "reportUnsavedSwitch": {
+          "label": "Not saved"
+        },
+        "unsavedMessage": {
+          "text": "Applied, but not saved: the next start uses the old values."
         }
       },
       "webworkIdentityPanel": {
@@ -6346,6 +6296,15 @@
         "displayNameField": {
           "label": "Display name",
           "helper": "Kept in your settings and shown only here. Every annotation shows its author's id, yours included, because Webwork knows no one else's name."
+        },
+        "stateField": {
+          "label": "State"
+        },
+        "reportUnsavedSwitch": {
+          "label": "Not saved"
+        },
+        "unsavedMessage": {
+          "text": "Applied, but not saved: the next start uses the old identity."
         }
       },
       "webworkAppearancePanel": {
@@ -6368,6 +6327,18 @@
         },
         "themeDarkOption": {
           "label": "Dark"
+        },
+        "stateField": {
+          "label": "State"
+        },
+        "reportNoteSwitch": {
+          "label": "Something to report"
+        },
+        "overrideMessage": {
+          "text": "This device shows ${device}; your synced theme is ${synced}."
+        },
+        "unsavedMessage": {
+          "text": "Applied, but not saved: the next start uses the old theme."
         }
       },
       "webworkFormulaPanel": {
@@ -6384,6 +6355,18 @@
         },
         "d4rtOption": {
           "label": "D4rt interpreter (diagnostic)"
+        },
+        "stateField": {
+          "label": "State"
+        },
+        "sessionMessage": {
+          "text": "This session evaluates with ${backend}."
+        },
+        "nextStartMessage": {
+          "text": "The next start evaluates with ${backend}."
+        },
+        "unsavedMessage": {
+          "text": "Not saved: the next start keeps the old choice."
         }
       },
       "webworkLocationsPanel": {
@@ -6398,10 +6381,86 @@
       "webworkSyncPanel": {
         "title": "Sync",
         "syncSection": {
-          "title": "Sync"
+          "title": "Sync",
+          "backoffSection": {
+            "title": "Rate-limit backoff (advanced)"
+          }
         },
-        "syncField": {
-          "label": "How documents sync in the background."
+        "stateField": {
+          "label": "State"
+        },
+        "enabledSwitch": {
+          "label": "Sync in the background",
+          "subtitle": "Off, documents sync only when you choose Sync now."
+        },
+        "pollIntervalField": {
+          "label": "Poll interval",
+          "helper": "How often each document is checked. Below 60 seconds, every 60 seconds."
+        },
+        "targetsField": {
+          "label": "Enabled targets",
+          "helper": "Locator prefixes of the locations that sync. Empty means every location."
+        },
+        "directionsField": {
+          "label": "Direction per document",
+          "helper": "A document not listed syncs both ways."
+        },
+        "directionsTwoWayOption": {
+          "label": "Both ways"
+        },
+        "directionsPullOnlyOption": {
+          "label": "Receive only"
+        },
+        "directionsPushOnlyOption": {
+          "label": "Send only"
+        },
+        "directionsKeyText": {
+          "label": "Document"
+        },
+        "directionsValueText": {
+          "label": "Direction"
+        },
+        "backoffThrottleField": {
+          "label": "Throttle wait",
+          "helper": "How long to pause a GitHub backend when it rate-limits without saying for how long. Shorter waits usually earn a longer block: change these only if the defaults are measurably wrong for this account."
+        },
+        "backoffBlockField": {
+          "label": "Block wait",
+          "helper": "Not shorter than the throttle wait."
+        },
+        "backoffJitterField": {
+          "label": "Spread",
+          "helper": "Added at random, in percent of the wait."
+        },
+        "noTargetMessage": {
+          "text": "This workspace has no sync target."
+        },
+        "pollingMessage": {
+          "text": "Polling every ${seconds} s."
+        },
+        "manualMessage": {
+          "text": "Manual \"Sync now\" only."
+        },
+        "clampedMessage": {
+          "text": "Below the ${floor} s floor: polling every ${seconds} s."
+        },
+        "plaintextMessage": {
+          "text": "${target}: plaintext bundle, anyone who can read the repository can read it. A .webwork.kdbx container is stored encrypted."
+        },
+        "plaintextAheadMessage": {
+          "text": "Sync encrypts nothing: for a plaintext bundle (.webwork, .webwork.zip), anyone who can read the repository can read it. A .webwork.kdbx container is stored encrypted."
+        },
+        "relayMessage": {
+          "text": "Relay account ${account} (configured elsewhere)."
+        },
+        "backoffShortMessage": {
+          "text": "Not saved: the block wait must not be shorter than the throttle wait."
+        },
+        "unsavedMessage": {
+          "text": "Applied, but not saved: the next start uses the old values."
+        },
+        "availableSyncSwitch": {
+          "label": "Available on this build"
         }
       },
       "webworkCollaborationPanel": {
@@ -6418,17 +6477,135 @@
         "aiSection": {
           "title": "AI"
         },
-        "aiField": {
-          "label": "The AI window and where AI may be used."
+        "stateField": {
+          "label": "State"
+        },
+        "enabledSwitch": {
+          "label": "Use AI",
+          "subtitle": "Off, no AI action is offered anywhere."
+        },
+        "semanticSearchSwitch": {
+          "label": "Semantic search",
+          "subtitle": "Search by meaning through the AI, beside the text search."
+        },
+        "foldersField": {
+          "label": "Rules per folder",
+          "helper": "A folder without a rule follows the folder that contains it."
+        },
+        "foldersOnOption": {
+          "label": "Allowed"
+        },
+        "foldersOffOption": {
+          "label": "Not allowed"
+        },
+        "foldersKeyText": {
+          "label": "Folder"
+        },
+        "foldersValueText": {
+          "label": "AI"
+        },
+        "hostedWorkspaceSelect": {
+          "label": "VS Code window",
+          "helper": "Right when only one window runs a CLI server."
+        },
+        "hostedWorkspaceNoneOption": {
+          "label": "Whichever window answers"
+        },
+        "nodePathField": {
+          "label": "Node.js for the AI server",
+          "helper": "Empty: found automatically."
+        },
+        "availableNodeSwitch": {
+          "label": "Available on this build"
+        },
+        "windowsMessage": {
+          "text": "${count} VS Code windows answer."
+        },
+        "oneWindowMessage": {
+          "text": "One VS Code window answers."
+        },
+        "noWindowMessage": {
+          "text": "No VS Code window is answering. The CLI server does not start with the editor: run the Tom extension's \"Start CLI Server\" command in the window you want to use, then look again."
+        },
+        "staleMessage": {
+          "text": "${workspace}: not answering now. Kept, because settings are often edited with the editor closed — but AI is unavailable until a window reports this workspace."
+        },
+        "rescanMessage": {
+          "text": "Look for VS Code windows"
+        },
+        "nodeFoundMessage": {
+          "text": "Node.js found."
+        },
+        "nodeMissingMessage": {
+          "text": "No Node.js ${floor} or later was found."
+        },
+        "unsavedMessage": {
+          "text": "Applied, but not saved: the next start uses the old values."
+        },
+        "staleChoiceMessage": {
+          "text": "${workspace} (not answering now)"
+        },
+        "portMessage": {
+          "text": "${workspace} — answering on port ${port}"
+        },
+        "portsMessage": {
+          "text": "${workspace} — answering on ports ${ports|join}: two windows, and a pin cannot tell them apart"
+        },
+        "notScannedMessage": {
+          "text": "No VS Code window looked for yet: choose Look for VS Code windows."
+        },
+        "scanningMessage": {
+          "text": "Looking for VS Code windows…"
         }
       },
       "webworkScriptingPanel": {
         "title": "Scripting",
         "scriptingSection": {
-          "title": "Scripting"
+          "title": "Scripting",
+          "fullSection": {
+            "title": "Scripts you run"
+          },
+          "agentSection": {
+            "title": "Scripts an agent runs"
+          }
         },
-        "scriptingField": {
-          "label": "What scripts may do on this machine."
+        "stateField": {
+          "label": "State"
+        },
+        "fullAgentsApiSwitch": {
+          "label": "Agent tools (package:webwork/agents.dart)"
+        },
+        "fullAllowSaveSwitch": {
+          "label": "Saving the document"
+        },
+        "fullDcliBridgesSwitch": {
+          "label": "Shell and file commands (package:tom_dcli)"
+        },
+        "fullTimeoutField": {
+          "label": "Longest run",
+          "helper": "A setting can shorten a run, not lengthen it: at most 30 s."
+        },
+        "agentAgentsApiSwitch": {
+          "label": "Agent tools (package:webwork/agents.dart)",
+          "subtitle": "Never available to an agent's scripts: it is what keeps an agent's script from starting another agent."
+        },
+        "agentAllowSaveSwitch": {
+          "label": "Saving the document",
+          "subtitle": "Not available to scripts an agent runs, and a setting cannot add it."
+        },
+        "agentDcliBridgesSwitch": {
+          "label": "Shell and file commands (package:tom_dcli)",
+          "subtitle": "Not available to scripts an agent runs, and a setting cannot add it."
+        },
+        "agentTimeoutField": {
+          "label": "Longest run",
+          "helper": "A setting can shorten a run, not lengthen it: at most 10 s."
+        },
+        "explainMessage": {
+          "text": "What scripts in any document may do on this machine. A document can withhold more for its own scripts; neither it nor these settings can allow more than a profile has by default."
+        },
+        "unsavedMessage": {
+          "text": "Applied, but not saved: the next start uses the old values."
         }
       },
       "webworkAgentToolsPanel": {
@@ -6436,8 +6613,81 @@
         "agentToolsSection": {
           "title": "Agents"
         },
-        "agentToolsField": {
-          "label": "What an agent may do with your documents."
+        "stateField": {
+          "label": "State"
+        },
+        "enabledSwitch": {
+          "label": "Let an agent work on documents",
+          "subtitle": "Off, the agent action is not offered and no AI request carries document tools."
+        },
+        "allowWriteSwitch": {
+          "label": "Agents may change documents",
+          "subtitle": "Off, an agent can read and search but every change it asks for is refused."
+        },
+        "allowedTypesField": {
+          "label": "Kinds of section an agent may work on",
+          "helper": "At least one kind: a scope that admits nothing would refuse every call the agent makes."
+        },
+        "allowedTypesRichtextOption": {
+          "label": "Rich text"
+        },
+        "allowedTypesMdOption": {
+          "label": "Markdown"
+        },
+        "allowedTypesSpreadsheetOption": {
+          "label": "Spreadsheet"
+        },
+        "allowedTypesListOption": {
+          "label": "List"
+        },
+        "allowedTypesKanbanOption": {
+          "label": "Board"
+        },
+        "allowedTypesCalendarOption": {
+          "label": "Calendar"
+        },
+        "allowedTypesDatasetOption": {
+          "label": "Dataset"
+        },
+        "allowedTypesScriptOption": {
+          "label": "Script"
+        },
+        "allowedTypesJournalOption": {
+          "label": "Journal"
+        },
+        "allowedTypesMindmapOption": {
+          "label": "Mindmap"
+        },
+        "allowedTypesSmartlistOption": {
+          "label": "Smart list"
+        },
+        "allowedTypesContactsOption": {
+          "label": "Contacts"
+        },
+        "allowedTypesContainerOption": {
+          "label": "Container"
+        },
+        "scriptStepsField": {
+          "label": "Most changes per run",
+          "helper": "When you allow an agent to run a script for an action, the run is stopped and undone once it makes more changes, or takes longer, than these budgets."
+        },
+        "scriptSecondsField": {
+          "label": "Longest run"
+        },
+        "auditDaysField": {
+          "label": "Keep the audit trail for"
+        },
+        "viewAuditButton": {
+          "label": "View the audit trail"
+        },
+        "availableScriptsSwitch": {
+          "label": "Available on this build"
+        },
+        "noTypesMessage": {
+          "text": "Not saved: at least one kind of section must stay open to agents."
+        },
+        "unsavedMessage": {
+          "text": "Applied, but not saved: the next start uses the old values."
         }
       },
       "webworkKeysPanel": {
@@ -6454,8 +6704,38 @@
         "cacheSection": {
           "title": "Cache"
         },
-        "cacheField": {
-          "label": "What this device keeps of each location."
+        "stateField": {
+          "label": "State"
+        },
+        "quotaField": {
+          "label": "Limit",
+          "helper": "What has been read from a remote location is kept on this device, so it opens without being fetched again and without a network. The least recently used files are dropped first."
+        },
+        "encryptedSwitch": {
+          "label": "Encrypt cached files",
+          "subtitle": "Encrypted documents are always cached encrypted. This seals the rest as well, under a key kept in this device's keychain. Without it, cached files are protected by the disk encryption of the device (FileVault, BitLocker, LUKS). Changing this empties the cache."
+        },
+        "clearButton": {
+          "label": "Empty the cache",
+          "tooltip": "Nothing is lost by emptying it: changes that have not been sent yet are kept separately."
+        },
+        "availableClearSwitch": {
+          "label": "Available on this build"
+        },
+        "heldMessage": {
+          "text": "Holding ${held} of ${limit}."
+        },
+        "measuringMessage": {
+          "text": "Measuring…"
+        },
+        "locationMessage": {
+          "text": "Kept in ${location}."
+        },
+        "clearedMessage": {
+          "text": "Emptied."
+        },
+        "unsavedMessage": {
+          "text": "Applied, but not saved: the next start uses the old values."
         }
       },
       "webworkDeviceLocationsPanel": {
@@ -6472,8 +6752,18 @@
         "layoutSection": {
           "title": "Layout"
         },
-        "layoutField": {
-          "label": "Put the panes and panels back where a first start puts them."
+        "resetButton": {
+          "label": "Reset pane layout",
+          "tooltip": "Puts the panes back into one, the side panel back to its width, closes the AI trail panel at its default height and puts the phone buttons back in the lower right. Open documents stay open."
+        },
+        "resetSessionMessage": {
+          "text": "Reset for this session. This build keeps no layout to clear."
+        },
+        "resetDoneMessage": {
+          "text": "Reset. The next start uses the default layout too."
+        },
+        "resetUnsavedMessage": {
+          "text": "Reset for this session, but the device settings file could not be written: the next start restores the old layout."
         }
       },
       "webworkAiTrailPanel": {
@@ -6481,8 +6771,25 @@
         "aiTrailSection": {
           "title": "AI trail"
         },
-        "aiTrailField": {
-          "label": "When the trail opens and where it is written."
+        "stateField": {
+          "label": "State"
+        },
+        "autoOpenSwitch": {
+          "label": "Open the trail when an AI run starts",
+          "subtitle": "The trail shows each run as it happens: its thinking, tool calls and results, and the answer."
+        },
+        "directoryField": {
+          "label": "Trail directory on this device",
+          "helper": "Each session keeps a rolling live-trail.<session>.md, the newest five runs. Empty: the folder the app was opened from."
+        },
+        "availableDirectorySwitch": {
+          "label": "Available on this build"
+        },
+        "directoryMessage": {
+          "text": "Trails are written to ${path} (${reason})."
+        },
+        "unsavedMessage": {
+          "text": "Applied, but not saved: the next start uses the old values."
         }
       },
       "webworkLogsPanel": {
@@ -6490,8 +6797,36 @@
         "logsSection": {
           "title": "Log"
         },
-        "logsField": {
-          "label": "Where the log is and how much it keeps."
+        "stateField": {
+          "label": "State"
+        },
+        "levelSelect": {
+          "label": "What the log keeps",
+          "helper": "Operations are logged to a rolling file on this device: what was done and where, never document content and never a secret."
+        },
+        "levelErrorOption": {
+          "label": "Errors only"
+        },
+        "levelWarnOption": {
+          "label": "Errors and warnings"
+        },
+        "levelInfoOption": {
+          "label": "Operations (default)"
+        },
+        "levelDebugOption": {
+          "label": "Everything, for troubleshooting"
+        },
+        "revealButton": {
+          "label": "Reveal log"
+        },
+        "whereMessage": {
+          "text": "Logging to ${path}."
+        },
+        "stoppedMessage": {
+          "text": "Logging stopped: ${failure}"
+        },
+        "unsavedMessage": {
+          "text": "Applied, but not saved: the next start uses the old values."
         }
       },
       "webworkTokensPanel": {
@@ -6501,6 +6836,23 @@
         },
         "tokensField": {
           "label": "The credentials Webwork holds, by host; never shown."
+        }
+      },
+      "units": {
+        "secondsText": {
+          "label": "s"
+        },
+        "minutesText": {
+          "label": "min"
+        },
+        "percentText": {
+          "label": "%"
+        },
+        "mebibytesText": {
+          "label": "MiB"
+        },
+        "daysText": {
+          "label": "days"
         }
       }
     },

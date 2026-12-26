@@ -679,7 +679,7 @@ packages:
       path: "../../tom_ai/basics/tom_build_kit"
       relative: true
     source: path
-    version: "1.94.0"
+    version: "1.94.1"
   tom_core_kernel:
     dependency: transitive
     description:

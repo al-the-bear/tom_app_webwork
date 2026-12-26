@@ -2324,7 +2324,7 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_v0"
       relative: true
     source: path
-    version: "1.27.1"
+    version: "1.28.0"
   tom_spec_engine:
     dependency: transitive
     description:
