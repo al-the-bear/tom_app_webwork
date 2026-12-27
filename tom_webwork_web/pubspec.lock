@@ -1262,7 +1262,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_configuration_ui"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.5.0"
   tom_contacts_model:
     dependency: transitive
     description:
@@ -1442,7 +1442,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_forge_core"
       relative: true
     source: path
-    version: "3.0.0"
+    version: "3.3.0"
   tom_forge_kit:
     dependency: transitive
     description:

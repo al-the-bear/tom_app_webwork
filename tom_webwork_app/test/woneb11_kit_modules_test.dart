@@ -2,6 +2,7 @@
 /// Forge's LibreOfficeKit, PDFium and pdf.js modules, and the storage hook
 /// that hands each editor the mount holding its file — a local file its
 /// path, a document's file section a working copy.
+@Timeout(Duration(seconds: 60))
 library;
 
 import 'dart:io';

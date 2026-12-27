@@ -28,9 +28,20 @@ const _tomCore =
     'English wording, translated at the top level of the file (i18n.md § 3), '
     'no package mount';
 
+const _webview =
+    'a third-party webview plugin (the pdf.js view, 07_woneb11), no Tom texts';
+
 /// The packages the application shows that have no resource file yet, with
 /// the todo that gives each one (webwork quest), or why it has none.
 const _notYetMounted = <String, String>{
+  'flutter_inappwebview': _webview,
+  'flutter_inappwebview_android': _webview,
+  'flutter_inappwebview_ios': _webview,
+  'flutter_inappwebview_linux': _webview,
+  'flutter_inappwebview_macos': _webview,
+  'flutter_inappwebview_platform_interface': _webview,
+  'flutter_inappwebview_web': _webview,
+  'flutter_inappwebview_windows': _webview,
   'tom_dart_analysis':
       'no texts of its own: the script editor it scopes is tom_dart_editor\'s '
       '(05d_woneb10 checked)',
