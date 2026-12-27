@@ -548,6 +548,108 @@
             "edit"
           ]
         }
+      },
+      "reminderRow": {
+        "doneCheckbox": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "flagTooltip": {},
+        "repeatTooltip": {}
+      },
+      "smartList": {
+        "duplicateIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "filterChip": {},
+        "addFilterSelect": {},
+        "clearFiltersButton": {}
+      },
+      "reminderDetails": {
+        "titleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "dueChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "timeChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "prioritySelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "flagSwitch": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeReminderIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addReminderButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "repeatSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "remindSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "subtaskCheckbox": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeSubtaskIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "subtaskField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "descriptionField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeLinkIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "linkField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "closeButton": {},
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
       }
     },
     "tom_calendar_ui": {
@@ -2153,6 +2255,12 @@
           "tagsTab": {},
           "searchTab": {},
           "linksTab": {}
+        },
+        "remindersView": {},
+        "reminders": {
+          "listsTab": {},
+          "searchTab": {},
+          "linksTab": {}
         }
       },
       "actions": {
@@ -2742,6 +2850,21 @@
         },
         "allFieldsButton": {},
         "openInListButton": {}
+      },
+      "reminders": {
+        "searchField": {},
+        "duplicateButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "rowMenuIconButton": {},
+        "moveToTodosButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "allFieldsButton": {}
       }
     },
     "tom_forge_quest_view": {

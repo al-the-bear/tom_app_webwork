@@ -8528,6 +8528,183 @@
       "dismissButton": {
         "label": "Dismiss"
       }
+    },
+    "reminderRow": {
+      "dueChipText": {
+        "label": "%{if ${time}}${day}, ${time}%{else}${day}%{endif}"
+      },
+      "lowMarksText": {
+        "label": "!"
+      },
+      "mediumMarksText": {
+        "label": "!!"
+      },
+      "highMarksText": {
+        "label": "!!!"
+      },
+      "criticalMarksText": {
+        "label": "!!!!"
+      },
+      "doneCheckbox": {
+        "semanticLabel": "Done"
+      },
+      "flagTooltip": {
+        "tooltip": "Flagged"
+      },
+      "repeatTooltip": {
+        "tooltip": "Repeats"
+      }
+    },
+    "smartList": {
+      "todayText": {
+        "label": "Today"
+      },
+      "scheduledText": {
+        "label": "Scheduled"
+      },
+      "flaggedText": {
+        "label": "Flagged"
+      },
+      "allText": {
+        "label": "All"
+      },
+      "completedText": {
+        "label": "Completed"
+      },
+      "duplicateIconButton": {
+        "tooltip": "Duplicate as new smart list"
+      },
+      "filterChip": {
+        "label": "${label}",
+        "deleteButtonTooltipMessage": "Remove this filter"
+      },
+      "chipText": {
+        "label": "${filter}: ${value}"
+      },
+      "addFilterSelect": {
+        "tooltip": "Add filter"
+      },
+      "clearFiltersButton": {
+        "label": "Clear filters"
+      },
+      "emptyText": {
+        "label": "Nothing here."
+      },
+      "noDateText": {
+        "label": "No date"
+      },
+      "typesFilterText": {
+        "label": "Type"
+      },
+      "listsFilterText": {
+        "label": "List"
+      },
+      "storesFilterText": {
+        "label": "Store"
+      },
+      "categoriesFilterText": {
+        "label": "Category"
+      },
+      "tagsFilterText": {
+        "label": "Tag"
+      },
+      "prioritiesFilterText": {
+        "label": "Priority"
+      },
+      "flaggedFilterText": {
+        "label": "Flagged"
+      },
+      "countMessage": {
+        "one": "1 item",
+        "other": "${count} items"
+      }
+    },
+    "reminderDetails": {
+      "headingText": {
+        "label": "Reminder"
+      },
+      "titleField": {
+        "label": "Title"
+      },
+      "dueChip": {
+        "label": "%{if ${due}}Due ${due}%{else}No due date%{endif}",
+        "deleteButtonTooltipMessage": "Clear due date"
+      },
+      "timeChip": {
+        "label": "%{if ${time}}At ${time}%{else}Add a time%{endif}"
+      },
+      "prioritySelect": {
+        "label": "Priority"
+      },
+      "flagSwitch": {
+        "label": "Flagged"
+      },
+      "remindersText": {
+        "label": "Reminders"
+      },
+      "reminderEntryText": {
+        "label": "${day}, ${time}"
+      },
+      "removeReminderIconButton": {
+        "tooltip": "Remove this reminder"
+      },
+      "addReminderButton": {
+        "label": "Add reminder…"
+      },
+      "repeatSelect": {
+        "label": "Repeat"
+      },
+      "remindSelect": {
+        "label": "Remind me"
+      },
+      "repeatNoneText": {
+        "label": "Never"
+      },
+      "repeatDailyText": {
+        "label": "Daily"
+      },
+      "repeatWeeklyText": {
+        "label": "Weekly"
+      },
+      "repeatMonthlyText": {
+        "label": "Monthly"
+      },
+      "repeatYearlyText": {
+        "label": "Yearly"
+      },
+      "remindStateText": {
+        "label": "Next: ${next} · reminded ${count} times"
+      },
+      "subtasksText": {
+        "label": "Subtasks"
+      },
+      "subtaskCheckbox": {
+        "semanticLabel": "Subtask done"
+      },
+      "removeSubtaskIconButton": {
+        "tooltip": "Remove this subtask"
+      },
+      "subtaskField": {
+        "label": "Add a subtask"
+      },
+      "descriptionField": {
+        "label": "Notes"
+      },
+      "linksText": {
+        "label": "Links"
+      },
+      "removeLinkIconButton": {
+        "tooltip": "Remove this link"
+      },
+      "linkField": {
+        "label": "Add a link (#id or document#id)"
+      },
+      "closeButton": {
+        "label": "Close"
+      },
+      "saveButton": {
+        "label": "Save"
+      }
     }
   },
   "tom_calendar_ui": {
@@ -12949,6 +13126,20 @@
         "linksTab": {
           "text": "Links"
         }
+      },
+      "remindersView": {
+        "title": "Reminders"
+      },
+      "reminders": {
+        "listsTab": {
+          "text": "Lists"
+        },
+        "searchTab": {
+          "text": "Search"
+        },
+        "linksTab": {
+          "text": "Links"
+        }
       }
     },
     "actions": {
@@ -14859,6 +15050,80 @@
       },
       "editTodoText": {
         "label": "Edit the todo"
+      },
+      "smartListsHeadingText": {
+        "label": "Smart lists"
+      }
+    },
+    "reminders": {
+      "smartListsHeadingText": {
+        "label": "Smart lists"
+      },
+      "listsHeadingText": {
+        "label": "My lists"
+      },
+      "noListsText": {
+        "label": "No list holds a reminder yet."
+      },
+      "searchField": {
+        "label": "Search reminders"
+      },
+      "chipText": {
+        "label": "${filter}: ${value}"
+      },
+      "typeFilterText": {
+        "label": "Type"
+      },
+      "listFilterText": {
+        "label": "List"
+      },
+      "storeFilterText": {
+        "label": "Store"
+      },
+      "categoryFilterText": {
+        "label": "Category"
+      },
+      "tagFilterText": {
+        "label": "Tag"
+      },
+      "priorityFilterText": {
+        "label": "Priority"
+      },
+      "flaggedFilterText": {
+        "label": "Flagged"
+      },
+      "duplicateText": {
+        "label": "Duplicate smart list"
+      },
+      "copyHeadlineText": {
+        "label": "${title} (copy)"
+      },
+      "noDocumentText": {
+        "label": "Open a document you can edit to keep a new smart list in it."
+      },
+      "filtersText": {
+        "label": "Change smart list filters"
+      },
+      "completeText": {
+        "label": "Complete reminder"
+      },
+      "reopenText": {
+        "label": "Reopen reminder"
+      },
+      "editText": {
+        "label": "Edit reminder"
+      },
+      "moveToTodosText": {
+        "label": "Move to Todos"
+      },
+      "rowMenuIconButton": {
+        "tooltip": "Reminder options"
+      },
+      "moveToTodosButton": {
+        "label": "Move to Todos"
+      },
+      "allFieldsButton": {
+        "label": "All fields…"
       }
     }
   },
