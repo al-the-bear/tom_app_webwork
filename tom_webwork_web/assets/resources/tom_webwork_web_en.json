@@ -5148,6 +5148,9 @@
       "addFileText": {
         "label": "Add file"
       },
+      "replaceFileText": {
+        "label": "Replace file"
+      },
       "editBoardText": {
         "label": "Edit board"
       },
@@ -6411,6 +6414,18 @@
       },
       "saveFailedText": {
         "label": "The file could not be saved: ${reason}"
+      },
+      "editorsText": {
+        "label": "Opens in ${editor}; a save writes the file back into this section."
+      },
+      "openInEditorButton": {
+        "label": "Open"
+      },
+      "openWithButton": {
+        "label": "Open with…"
+      },
+      "openWithDialog": {
+        "title": "Open with"
       }
     },
     "drop": {
@@ -8057,6 +8072,15 @@
           "label": "The document each shortcut area keeps its items in, kept in your synced settings."
         }
       },
+      "webworkExternalToolsPanel": {
+        "title": "External tools",
+        "externalToolsSection": {
+          "title": "External tools"
+        },
+        "externalToolsField": {
+          "label": "The programs Webwork uses from this device, such as LibreOffice for office files, kept on this device only."
+        }
+      },
       "webworkAreaGatheringPanel": {
         "title": "What the areas gather",
         "areaGatheringSection": {
@@ -8854,6 +8878,55 @@
       },
       "noSectionText": {
         "label": "No contacts section is open."
+      },
+      "linkToContactText": {
+        "label": "Link to contact"
+      }
+    },
+    "externalTools": {
+      "noToolsText": {
+        "label": "This build uses no external tool."
+      },
+      "checkingText": {
+        "label": "Checking…"
+      },
+      "foundText": {
+        "label": "Found: version ${version} at ${path}"
+      },
+      "missingText": {
+        "label": "Not found on this device."
+      },
+      "tooOldText": {
+        "label": "Version ${version} is too old."
+      },
+      "damagedText": {
+        "label": "Found, but it does not run."
+      },
+      "quarantinedText": {
+        "label": "Held back by the system until it is opened once."
+      },
+      "pathField": {
+        "label": "Path on this device (empty: search)"
+      },
+      "savePathButton": {
+        "label": "Use this path"
+      },
+      "checkAgainButton": {
+        "label": "Check again"
+      }
+    },
+    "kitFile": {
+      "editorsText": {
+        "label": "Opens in ${editor} on this file itself; a save writes it in place."
+      },
+      "openButton": {
+        "label": "Open"
+      },
+      "openWithButton": {
+        "label": "Open with…"
+      },
+      "openWithDialog": {
+        "title": "Open with"
       }
     }
   }

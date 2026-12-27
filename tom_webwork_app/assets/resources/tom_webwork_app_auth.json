@@ -4041,6 +4041,11 @@
           ]
         },
         "checkAgainButton": {}
+      },
+      "kitFile": {
+        "openButton": {},
+        "openWithButton": {},
+        "openWithDialog": {}
       }
     },
     "tom_forge_quest_view": {

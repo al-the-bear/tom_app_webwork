@@ -2043,7 +2043,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_forge_problems_view"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.3.0"
   tom_forge_quest_view:
     dependency: "direct main"
     description:

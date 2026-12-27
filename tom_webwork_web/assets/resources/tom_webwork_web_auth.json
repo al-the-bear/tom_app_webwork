@@ -1746,7 +1746,10 @@
           "tags": [
             "external"
           ]
-        }
+        },
+        "openInEditorButton": {},
+        "openWithButton": {},
+        "openWithDialog": {}
       },
       "editors": {
         "richtextEditor": {
@@ -2405,6 +2408,10 @@
           "areaDocumentsSection": {},
           "areaDocumentsField": {}
         },
+        "webworkExternalToolsPanel": {
+          "externalToolsSection": {},
+          "externalToolsField": {}
+        },
         "webworkAreaGatheringPanel": {
           "areaGatheringSection": {},
           "stateField": {},
@@ -2578,6 +2585,24 @@
             "destructive"
           ]
         }
+      },
+      "externalTools": {
+        "pathField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "savePathButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "checkAgainButton": {}
+      },
+      "kitFile": {
+        "openButton": {},
+        "openWithButton": {},
+        "openWithDialog": {}
       }
     }
   }

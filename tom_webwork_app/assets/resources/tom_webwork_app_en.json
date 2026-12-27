@@ -10953,6 +10953,20 @@
       "checkAgainButton": {
         "label": "Check again"
       }
+    },
+    "kitFile": {
+      "editorsText": {
+        "label": "Opens in ${editor} on this file itself; a save writes it in place."
+      },
+      "openButton": {
+        "label": "Open"
+      },
+      "openWithButton": {
+        "label": "Open with…"
+      },
+      "openWithDialog": {
+        "title": "Open with"
+      }
     }
   },
   "tom_forge_quest_view": {
