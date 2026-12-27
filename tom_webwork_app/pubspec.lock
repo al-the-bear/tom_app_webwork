@@ -1390,7 +1390,7 @@ packages:
       path: "../../tom_ai/modules/tom_calendar_ui"
       relative: true
     source: path
-    version: "0.4.0"
+    version: "0.5.0"
   tom_configuration_ui:
     dependency: transitive
     description:
