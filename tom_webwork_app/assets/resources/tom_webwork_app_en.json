@@ -8123,6 +8123,36 @@
         "areaDocumentsField": {
           "label": "The document each shortcut area keeps its items in, kept in your synced settings."
         }
+      },
+      "webworkAreaGatheringPanel": {
+        "title": "What the areas gather",
+        "areaGatheringSection": {
+          "title": "What the areas gather"
+        },
+        "stateField": {
+          "label": "Index"
+        },
+        "todosSelect": {
+          "label": "Todos"
+        },
+        "remindersSelect": {
+          "label": "Reminders"
+        },
+        "calendarSelect": {
+          "label": "Calendar"
+        },
+        "boardsSelect": {
+          "label": "Boards"
+        },
+        "loadedOption": {
+          "label": "The open documents and todo files"
+        },
+        "everyDocumentOption": {
+          "label": "Every document of my locations (device index)"
+        },
+        "unsavedMessage": {
+          "text": "Not saved: the next start gathers as before."
+        }
       }
     },
     "bottomPanel": {
@@ -8534,6 +8564,33 @@
       },
       "clearButton": {
         "label": "No document"
+      }
+    },
+    "gathering": {
+      "notOpenMessage": {
+        "one": "Items of 1 document that is not open are not shown: open it, or gather from every document.",
+        "other": "Items of ${count} documents that are not open are not shown: open them, or gather from every document."
+      },
+      "encryptedMessage": {
+        "one": "1 of them is encrypted: its items show once it is unlocked.",
+        "other": "${count} of them are encrypted: their items show once they are unlocked."
+      },
+      "lockedMessage": {
+        "one": "1 encrypted document is locked: its items are read once it is unlocked.",
+        "other": "${count} encrypted documents are locked: their items are read once they are unlocked."
+      },
+      "readingText": {
+        "label": "Reading the documents of your locations…"
+      },
+      "everyDocumentButton": {
+        "label": "Gather from every document"
+      },
+      "indexSizeMessage": {
+        "one": "The index on this device holds 1 document, ${size}.",
+        "other": "The index on this device holds ${count} documents, ${size}."
+      },
+      "kilobytesText": {
+        "label": "${count} KB"
       }
     }
   },

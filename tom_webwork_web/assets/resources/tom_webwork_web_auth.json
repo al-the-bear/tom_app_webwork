@@ -1960,6 +1960,14 @@
         "webworkAreaDocumentsPanel": {
           "areaDocumentsSection": {},
           "areaDocumentsField": {}
+        },
+        "webworkAreaGatheringPanel": {
+          "areaGatheringSection": {},
+          "stateField": {},
+          "todosSelect": {},
+          "remindersSelect": {},
+          "calendarSelect": {},
+          "boardsSelect": {}
         }
       },
       "bottomPanel": {
@@ -2038,6 +2046,10 @@
         "chooseButton": {},
         "chooseDialog": {},
         "clearButton": {}
+      },
+      "gathering": {
+        "everyDocumentButton": {},
+        "openItemButton": {}
       }
     }
   }

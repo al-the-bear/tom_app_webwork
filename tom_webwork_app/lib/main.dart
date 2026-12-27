@@ -705,6 +705,10 @@ class _WebworkAppState extends State<WebworkApp> {
       _deviceMedium,
     );
     unawaited(_app.notifications.loadHistory());
+    // D4 §2.1: the device index of the areas that gather every document,
+    // beside the notification history; an encrypted document's entries stay
+    // in memory.
+    unawaited(_app.gathering.bindFile(WebworkDeviceIndexFile(_deviceMedium)));
     if (widget.systemNotifier case final notifier?) {
       unawaited(_app.bindSystemNotifier(notifier));
     }

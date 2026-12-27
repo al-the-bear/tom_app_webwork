@@ -426,6 +426,10 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       _deviceMedium,
     );
     unawaited(_app.notifications.loadHistory());
+    // D4 §2.1: the device index of the areas that gather every document,
+    // beside the notification history; an encrypted document's entries stay
+    // in memory.
+    unawaited(_app.gathering.bindFile(WebworkDeviceIndexFile(_deviceMedium)));
     if (widget.systemNotifier case final notifier?) {
       unawaited(_app.bindSystemNotifier(notifier));
     }
@@ -503,6 +507,13 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
         return save('Record the recent Webwork documents');
       };
     _app.device.adoptOutputBounds(device.outputBounds);
+    // D4 §2.1: what each item area gathers.
+    _app.gathering
+      ..adoptModes(device.areaGathering)
+      ..persistModes = (modes) {
+        device.areaGathering = modes;
+        return save('Record what the Webwork areas gather');
+      };
     _app.layoutPersistence
       ..write = (layout) {
         device
