@@ -8486,6 +8486,48 @@
       "saveButton": {
         "label": "Save"
       }
+    },
+    "reminders": {
+      "readOnlyText": {
+        "label": "Its home is read-only: open it to see it; it cannot be completed or snoozed here."
+      },
+      "snoozeDialog": {
+        "title": "Snooze until"
+      },
+      "snoozeFiveMinutesButton": {
+        "label": "5 minutes"
+      },
+      "snoozeOneHourButton": {
+        "label": "1 hour"
+      },
+      "snoozeTomorrowButton": {
+        "label": "Tomorrow at ${time}"
+      },
+      "snoozeTimeButton": {
+        "label": "Pick a time…"
+      },
+      "openSubtasksDialog": {
+        "title": "Open subtasks"
+      },
+      "openSubtasksMessage": {
+        "one": "It has 1 open subtask. Complete it too?",
+        "other": "It has ${count} open subtasks. Complete them too?"
+      },
+      "leaveSubtasksButton": {
+        "label": "Leave them open"
+      },
+      "completeSubtasksButton": {
+        "label": "Complete them too"
+      },
+      "completeButton": {
+        "label": "Complete"
+      },
+      "snoozeButton": {
+        "label": "Snooze"
+      },
+      "dismissButton": {
+        "label": "Dismiss"
+      }
     }
   },
   "tom_calendar_ui": {
@@ -13513,6 +13555,25 @@
       },
       "systemChannelText": {
         "label": "Reminders and appointments"
+      },
+      "repeatReturnsText": {
+        "label": "A repeated item comes back"
+      },
+      "reminderRangText": {
+        "label": "A reminder rang"
+      },
+      "completeReminderText": {
+        "label": "Complete from its reminder"
+      },
+      "snoozeReminderText": {
+        "label": "Snooze a reminder"
+      },
+      "readOnlyReminderText": {
+        "label": "${title} — ${reason}"
+      },
+      "systemManyRemindersMessage": {
+        "one": "1 reminder due",
+        "other": "${count} reminders due"
       }
     },
     "configuration": {

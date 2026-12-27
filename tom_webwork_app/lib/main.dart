@@ -871,6 +871,9 @@ class _WebworkAppState extends State<WebworkApp> {
     // bound.
     _app.notificationSettings.value = settings.notifications;
     _app.persistNotificationSettings = settings.persistNotifications;
+    // D8 §11.2: what rings is recorded and raised from now on, at the
+    // `notifications` group's date-only time.
+    _app.startReminderClock();
     // D3 §1.2 `areaDocuments` (D4 §2.1): each shortcut area's document.
     _app.areaDocuments
       ..adopt(settings.areaDocuments)
