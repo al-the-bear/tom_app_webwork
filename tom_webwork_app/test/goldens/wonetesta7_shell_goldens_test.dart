@@ -478,8 +478,9 @@ void main() {
     _case('WONETESTA7-A4', 'Boards: every board of the open set', (
       tester,
     ) async {
-      await _boot(tester);
-      await _tab(tester, WebworkAreaIds.boardsTab);
+      final app = await _boot(tester);
+      app.areaLayout.selectArea(WebworkSectionAreaIds.boards);
+      await tester.pumpAndSettle();
       expect(find.textContaining('Launch board'), findsWidgets);
       await _shot(tester, 'boards');
     });
@@ -1146,7 +1147,9 @@ void main() {
       await _boot(tester, textScale: 2.0, size: const Size(390, 6000));
       await tester.tap(find.byKey(const Key('webwork-overlay-menu')));
       await _realSettle(tester);
-      await tester.tap(find.byKey(const Key('webwork-drawer-tab-configuration')));
+      await tester.tap(
+        find.byKey(const Key('webwork-drawer-tab-configuration')),
+      );
       await _realSettle(tester);
       await _shot(tester, 'configuration_phone_scale2');
     }, platform: TargetPlatform.iOS);

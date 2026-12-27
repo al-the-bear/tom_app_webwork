@@ -729,7 +729,10 @@
         "monthButton": {},
         "twoWeeksButton": {},
         "weekButton": {},
-        "customRecurrenceChip": {}
+        "customRecurrenceChip": {},
+        "calendarModeButton": {},
+        "dayModeButton": {},
+        "agendaModeButton": {}
       },
       "occurrence": {
         "tags": [
@@ -2288,7 +2291,6 @@
           "categoriesTab": {},
           "searchTab": {},
           "workspaceTab": {},
-          "boardsTab": {},
           "collaborationTab": {},
           "linksTab": {},
           "welcome": {
@@ -2332,6 +2334,25 @@
         "journal": {
           "journalsTab": {},
           "linksTab": {}
+        },
+        "calendarView": {},
+        "calendar": {
+          "calendarsTab": {},
+          "linksTab": {}
+        },
+        "boardsView": {},
+        "boards": {
+          "boardsTab": {},
+          "linksTab": {}
+        },
+        "passwordsView": {},
+        "passwords": {
+          "entriesTab": {}
+        },
+        "scriptingView": {},
+        "scripting": {
+          "scriptsTab": {},
+          "runsTab": {}
         }
       },
       "actions": {
@@ -2953,6 +2974,12 @@
             "edit"
           ]
         }
+      },
+      "calendarArea": {
+        "searchField": {}
+      },
+      "sectionAreas": {
+        "searchField": {}
       }
     },
     "tom_forge_quest_view": {

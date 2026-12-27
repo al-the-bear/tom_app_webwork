@@ -186,10 +186,21 @@ Future<WebworkAppState> _openWorkspace(
     WebworkOpenDocument(locator: _locatorB, document: _documentB()),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.boardsTab)));
+  // D4 §2.1: the Boards area lists every board of the open documents.
+  app.areaLayout.selectArea(WebworkSectionAreaIds.boards);
   await tester.pumpAndSettle();
   return app;
 }
+
+/// The Boards area's rows of the two boards.
+final _rowA = WebworkSectionListPanel.sectionKey(
+  WebworkSectionAreaIds.boards,
+  const WebworkSectionRef(_locatorA, _idBoardA),
+);
+final _rowB = WebworkSectionListPanel.sectionKey(
+  WebworkSectionAreaIds.boards,
+  const WebworkSectionRef(_locatorB, _idBoardB),
+);
 
 /// [text] inside the board pane.
 ///
@@ -249,28 +260,31 @@ List<String> _pins(WebworkAppState app) => [
 void main() {
   testWidgets('WONEPRPC16-1: the panel lists boards from every open document, '
       'and selecting one opens the REAL board', (tester) async {
-    final app = await _openWorkspace(tester);
+    await _openWorkspace(tester);
 
     expect(
-      find.byKey(const Key('webwork-boards-board-$_idBoardA')),
+      find.byKey(_rowA),
       findsOneWidget,
     );
     expect(
-      find.byKey(const Key('webwork-boards-board-$_idBoardB')),
+      find.byKey(_rowB),
       findsOneWidget,
       reason:
           'a board in a document that is open but not active is the '
           'whole reason the panel exists',
     );
 
-    await tester.tap(find.byKey(const Key('webwork-boards-board-$_idBoardA')));
+    await tester.tap(find.byKey(_rowA));
     await tester.pumpAndSettle();
 
     // The join `woneprpc9` could not see: the panel selected a section in a
     // document that was not the active tab, and the content-view registry has
     // to render the board over *that* document.
-    expect(app.tabs.activeTab!.documentLocator, _locatorA);
-    expect(app.tabs.activeTab!.sectionId, _idBoardA);
+    final hosted = tester.widget<WebworkHostedSection>(
+      find.byType(WebworkHostedSection),
+    );
+    expect(hosted.locator, _locatorA);
+    expect(hosted.sectionId, _idBoardA);
     expect(find.text('Open'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
     expect(_inBoard('Focus'), findsOneWidget);
@@ -279,7 +293,7 @@ void main() {
   testWidgets('WONEPRPC16-2: a condition-directed drop persists through the '
       'shell', (tester) async {
     final app = await _openWorkspace(tester);
-    await tester.tap(find.byKey(const Key('webwork-boards-board-$_idBoardA')));
+    await tester.tap(find.byKey(_rowA));
     await tester.pumpAndSettle();
 
     expect(
@@ -319,7 +333,7 @@ void main() {
     tester,
   ) async {
     final app = await _openWorkspace(tester);
-    await tester.tap(find.byKey(const Key('webwork-boards-board-$_idBoardA')));
+    await tester.tap(find.byKey(_rowA));
     await tester.pumpAndSettle();
     await _dragOnto(
       tester,
@@ -354,7 +368,7 @@ void main() {
   testWidgets('WONEPRPC16-4: a drop the condition cannot satisfy is refused '
       'before anything is written', (tester) async {
     final app = await _openWorkspace(tester);
-    await tester.tap(find.byKey(const Key('webwork-boards-board-$_idBoardA')));
+    await tester.tap(find.byKey(_rowA));
     await tester.pumpAndSettle();
 
     // A manual column derives no edit, so dragging onto it *pins* rather than
@@ -388,7 +402,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byKey(const Key('webwork-boards-board-$_idBoardA')));
+    await tester.tap(find.byKey(_rowA));
     await tester.pumpAndSettle();
 
     // It projects as a card like any other candidate (D8 §5.2 item facets).
@@ -464,7 +478,7 @@ void main() {
         ),
       );
       await tester.tap(
-        find.byKey(const Key('webwork-boards-board-$_idBoardA')),
+        find.byKey(_rowA),
       );
       await tester.pumpAndSettle();
 

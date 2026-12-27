@@ -8812,6 +8812,21 @@
       },
       "customRecurrenceIcon": {
         "semanticLabel": "Custom recurrence"
+      },
+      "noAppointmentsText": {
+        "label": "Nothing on this day."
+      },
+      "agendaEmptyText": {
+        "label": "Nothing in the next ${days} days."
+      },
+      "calendarModeButton": {
+        "label": "Calendar"
+      },
+      "dayModeButton": {
+        "label": "Day"
+      },
+      "agendaModeButton": {
+        "label": "Agenda"
       }
     },
     "occurrence": {
@@ -13142,9 +13157,6 @@
         "workspaceTab": {
           "text": "Workspace"
         },
-        "boardsTab": {
-          "text": "Boards"
-        },
         "collaborationTab": {
           "text": "Collaboration"
         },
@@ -13230,6 +13242,47 @@
         },
         "linksTab": {
           "text": "Links"
+        }
+      },
+      "calendarView": {
+        "title": "Calendar"
+      },
+      "calendar": {
+        "calendarsTab": {
+          "text": "Calendars"
+        },
+        "linksTab": {
+          "text": "Links"
+        }
+      },
+      "boardsView": {
+        "title": "Boards"
+      },
+      "boards": {
+        "boardsTab": {
+          "text": "Boards"
+        },
+        "linksTab": {
+          "text": "Links"
+        }
+      },
+      "passwordsView": {
+        "title": "Passwords"
+      },
+      "passwords": {
+        "entriesTab": {
+          "text": "Entries"
+        }
+      },
+      "scriptingView": {
+        "title": "Scripting"
+      },
+      "scripting": {
+        "scriptsTab": {
+          "text": "Scripts"
+        },
+        "runsTab": {
+          "text": "Runs"
         }
       }
     },
@@ -15265,6 +15318,46 @@
       },
       "todoDetailsText": {
         "label": "Edit todo"
+      }
+    },
+    "calendarArea": {
+      "sharedCalendarText": {
+        "label": "Shared appointments · ${document}"
+      },
+      "itemsCalendarText": {
+        "label": "Due items and reminders"
+      },
+      "searchField": {
+        "label": "Search the calendars"
+      },
+      "calendarsHeadingText": {
+        "label": "Calendars"
+      },
+      "noViewText": {
+        "label": "No calendar view is registered in this build."
+      }
+    },
+    "sectionAreas": {
+      "searchField": {
+        "label": "Search"
+      },
+      "noBoardsText": {
+        "label": "No board in the open documents."
+      },
+      "noPasswordsText": {
+        "label": "No password entry in the open KDBX documents."
+      },
+      "noScriptsText": {
+        "label": "No script in the open documents."
+      },
+      "nothingChosenText": {
+        "label": "Nothing to show yet."
+      },
+      "noRunsText": {
+        "label": "No script has run in this session."
+      },
+      "runStartedText": {
+        "label": "Started at ${time}"
       }
     }
   },
