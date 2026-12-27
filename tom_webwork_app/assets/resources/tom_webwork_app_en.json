@@ -1687,6 +1687,9 @@
       "addExtensionButton": {
         "label": "Add ${extension}"
       },
+      "addPersonButton": {
+        "label": "Add person…"
+      },
       "cancelButton": {
         "label": "Cancel"
       },
@@ -1992,6 +1995,32 @@
       "saveButton": {
         "label": "Save"
       }
+    },
+    "personPicker": {
+      "pickDialog": {
+        "title": "Add a person"
+      },
+      "searchField": {
+        "label": "Search name or address"
+      },
+      "toChip": {
+        "label": "To"
+      },
+      "ccChip": {
+        "label": "Cc"
+      },
+      "bccChip": {
+        "label": "Bcc"
+      },
+      "fromChip": {
+        "label": "From"
+      },
+      "emptyText": {
+        "label": "No contact matches."
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      }
     }
   },
   "tom_calendar_ui": {
@@ -2292,6 +2321,189 @@
       },
       "untilField": {
         "label": "Until"
+      }
+    }
+  },
+  "tom_contacts_ui": {
+    "contactCard": {
+      "editIconButton": {
+        "tooltip": "Edit contact"
+      },
+      "exportIconButton": {
+        "tooltip": "Export as .vcf"
+      },
+      "deleteIconButton": {
+        "tooltip": "Delete contact"
+      },
+      "preferredText": {
+        "label": "preferred"
+      },
+      "phonesText": {
+        "label": "Phone"
+      },
+      "emailsText": {
+        "label": "Email"
+      },
+      "addressesText": {
+        "label": "Address"
+      },
+      "webText": {
+        "label": "Web"
+      },
+      "detailsText": {
+        "label": "Details"
+      },
+      "nicknameText": {
+        "label": "Nickname"
+      },
+      "birthdayText": {
+        "label": "Birthday"
+      },
+      "groupsText": {
+        "label": "Groups"
+      },
+      "noteText": {
+        "label": "Note"
+      },
+      "otherText": {
+        "label": "Other properties"
+      }
+    },
+    "contactForm": {
+      "headingText": {
+        "label": "Contact"
+      },
+      "formattedNameField": {
+        "label": "Name"
+      },
+      "givenNameField": {
+        "label": "Given name"
+      },
+      "familyNameField": {
+        "label": "Family name"
+      },
+      "organisationField": {
+        "label": "Organisation"
+      },
+      "titleField": {
+        "label": "Title"
+      },
+      "roleField": {
+        "label": "Role"
+      },
+      "phonesText": {
+        "label": "Phone"
+      },
+      "emailsText": {
+        "label": "Email"
+      },
+      "webText": {
+        "label": "Web"
+      },
+      "addressesText": {
+        "label": "Addresses"
+      },
+      "valueField": {
+        "label": "Value"
+      },
+      "typesField": {
+        "label": "Types (work, home, cell, …)"
+      },
+      "preferredIconButton": {
+        "tooltip": "Preferred"
+      },
+      "removeEntryIconButton": {
+        "tooltip": "Remove"
+      },
+      "addEntryButton": {
+        "label": "Add"
+      },
+      "addAddressButton": {
+        "label": "Add address"
+      },
+      "streetField": {
+        "label": "Street"
+      },
+      "localityField": {
+        "label": "City"
+      },
+      "postalCodeField": {
+        "label": "Postal code"
+      },
+      "countryField": {
+        "label": "Country"
+      },
+      "birthdayField": {
+        "label": "Birthday (yyyy-mm-dd or --mmdd)"
+      },
+      "groupsField": {
+        "label": "Groups (comma-separated)"
+      },
+      "noteField": {
+        "label": "Note"
+      },
+      "otherText": {
+        "label": "Other properties (kept as they are)"
+      },
+      "closeButton": {
+        "label": "Close"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "saveButton": {
+        "label": "Save"
+      }
+    },
+    "contactList": {
+      "countMessage": {
+        "one": "1 contact",
+        "other": "${count} contacts"
+      },
+      "newIconButton": {
+        "tooltip": "New contact"
+      },
+      "importIconButton": {
+        "tooltip": "Import .vcf…"
+      },
+      "exportIconButton": {
+        "tooltip": "Export the shown contacts as .vcf"
+      },
+      "allGroupsChip": {
+        "label": "All"
+      },
+      "groupChip": {
+        "label": "${group} (${count})"
+      },
+      "emptyText": {
+        "label": "No contact here."
+      }
+    },
+    "vcfImport": {
+      "reviewDialog": {
+        "title": "Import contacts"
+      },
+      "addedMessage": {
+        "one": "1 new contact",
+        "other": "${count} new contacts"
+      },
+      "updatedMessage": {
+        "one": "1 contact updated",
+        "other": "${count} contacts updated"
+      },
+      "unchangedMessage": {
+        "one": "1 contact unchanged",
+        "other": "${count} contacts unchanged"
+      },
+      "problemsMessage": {
+        "one": "1 card or line not readable",
+        "other": "${count} cards or lines not readable"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "applyButton": {
+        "label": "Import"
       }
     }
   },
@@ -7174,6 +7386,23 @@
           "text": "Links"
         }
       },
+      "contactsView": {
+        "title": "Contacts"
+      },
+      "contacts": {
+        "contactsTab": {
+          "text": "Contacts"
+        },
+        "groupsTab": {
+          "text": "Groups"
+        },
+        "searchTab": {
+          "text": "Search"
+        },
+        "linksTab": {
+          "text": "Links"
+        }
+      },
       "passwordsView": {
         "title": "Passwords"
       },
@@ -7443,6 +7672,21 @@
       },
       "runScriptSectionAction": {
         "label": "Run"
+      },
+      "importVcfAction": {
+        "label": "Import .vcf…"
+      },
+      "exportVcfAction": {
+        "label": "Export as .vcf…"
+      },
+      "linkToContactAction": {
+        "label": "Link to contact"
+      },
+      "addToContactsAction": {
+        "label": "Add to contacts"
+      },
+      "deleteContactAction": {
+        "label": "Delete contact"
       }
     },
     "tabs": {
@@ -8816,6 +9060,9 @@
         },
         "contactsText": {
           "label": "Contacts"
+        },
+        "unresolvedContactText": {
+          "label": "Not resolved: its contact is not in an open document"
         }
       }
     },
@@ -9266,6 +9513,77 @@
       },
       "runStartedText": {
         "label": "Started at ${time}"
+      }
+    },
+    "contacts": {
+      "chooseContactText": {
+        "label": "Choose a contact, or add one."
+      },
+      "searchField": {
+        "label": "Search names, organisation, email, phone, notes"
+      },
+      "backIconButton": {
+        "tooltip": "Back to the list"
+      },
+      "vcfFilesText": {
+        "label": "vCard files"
+      },
+      "pasteDialog": {
+        "title": "Import vCard text"
+      },
+      "pasteField": {
+        "label": "Paste the .vcf text"
+      },
+      "importButton": {
+        "label": "Import"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "importedMessage": {
+        "text": "Contacts imported: ${added} added, ${updated} updated, ${problems} not readable."
+      },
+      "exportedMessage": {
+        "text": "Contacts exported to ${where}."
+      },
+      "copiedMessage": {
+        "text": "The contacts are on the clipboard as .vcf text."
+      },
+      "deleteDialog": {
+        "title": "Delete ${name}?"
+      },
+      "deleteDialogText": {
+        "label": "The contact is removed from this section; Undo brings it back."
+      },
+      "deleteButton": {
+        "label": "Delete"
+      },
+      "allGroupsText": {
+        "label": "All contacts"
+      },
+      "noGroupsText": {
+        "label": "No groups in this section."
+      },
+      "linksEmptyText": {
+        "label": "Choose a contact to see the items that name it."
+      },
+      "noLinksText": {
+        "label": "No item names this contact."
+      },
+      "personMentionText": {
+        "label": "people field"
+      },
+      "relatedMentionText": {
+        "label": "related"
+      },
+      "inTextMentionText": {
+        "label": "linked in its text"
+      },
+      "unlinkedMentionText": {
+        "label": "its address, not linked"
+      },
+      "noSectionText": {
+        "label": "No contacts section is open."
       }
     }
   },

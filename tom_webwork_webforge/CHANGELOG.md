@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The Contacts area's texts are mounted (webwork 07_woneb10, D41 §7): `tom_contacts_ui`.
 - The Configuration and Account areas' texts and grades are mounted (webwork 06_woneb10, D4 §2.1).
 - Reminders and appointments ring as the operating system's notifications under Webforge's own name (webwork 06_woneb6, D4 §2.10).
 - The right panel's Activity tab and the notification texts of `tom_webwork_ui` are mounted (webwork 06_woneb5, D4 §2.10).

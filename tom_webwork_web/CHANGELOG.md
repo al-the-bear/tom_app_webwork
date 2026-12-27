@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The Contacts area (webwork 07_woneb10, D41 §7): the root mounts `tom_contacts_ui`'s texts; a `.vcf` import takes pasted text (the browser root has no file dialog), an export downloads.
 - The sign-in is the Account area's, no longer the status line's (webwork 06_woneb10, D4 §2.1); the root mounts `tom_configuration_ui`'s texts and binds `persistNotificationSettings`.
 - No AI tab and no AI command: the browser root has no AI transport (webwork 06_woneb9, WONEB9-W1).
 - The session log (webwork 06_woneb8, D4 §2.11): `main` binds `WebworkSessionLog` (memory only) and adopts the device's `outputBounds`.

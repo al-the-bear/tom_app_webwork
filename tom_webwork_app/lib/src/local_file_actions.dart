@@ -83,7 +83,8 @@ class WebworkLocalFileActions
         WebworkLocationPicker,
         TomKeyFilePicker,
         WebworkExecutablePicker,
-        WebworkAttachmentActions {
+        WebworkAttachmentActions,
+        WebworkFilePickActions {
   final WebworkAppState app;
   final Uuid _uuid;
 
@@ -386,6 +387,24 @@ class WebworkLocalFileActions
   @override
   Future<void> openExternally(WebworkAttachmentFile file) =>
       webworkDesktopOpenExternally(file);
+
+  /// Runs the native open panel for a file of [extensions] (a `.vcf`
+  /// import, D41 §4) and reads it.
+  @override
+  Future<WebworkAttachmentFile?> pickFile({
+    required String label,
+    required List<String> extensions,
+  }) async {
+    final file = await openFile(
+      acceptedTypeGroups: [XTypeGroup(label: label, extensions: extensions)],
+    );
+    if (file == null) return null;
+    return WebworkAttachmentFile(
+      name: file.name,
+      mimeType: file.mimeType ?? 'application/octet-stream',
+      bytes: await file.readAsBytes(),
+    );
+  }
 
   /// Runs the native save panel and writes the attachment's exact bytes
   /// there (D2 §2.5).

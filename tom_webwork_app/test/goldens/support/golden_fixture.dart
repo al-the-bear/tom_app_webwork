@@ -40,13 +40,12 @@ const idMindmap = '901d0000-0000-4000-8000-000000000012';
 const idSmartlist = '901d0000-0000-4000-8000-000000000013';
 const idContacts = '901d0000-0000-4000-8000-000000000014';
 
-/// The wave-1b sections with no editor yet, by kind, with their headlines.
+/// The wave-1b sections without an editor yet, by kind, with their headlines.
 const Map<WebworkBodyKind, (String, String)> _laterKinds = {
   WebworkBodyKind.md: (idMd, 'Notes'),
   WebworkBodyKind.journal: (idJournal, 'Diary'),
   WebworkBodyKind.mindmap: (idMindmap, 'Ideas'),
   WebworkBodyKind.smartlist: (idSmartlist, 'Due this week'),
-  WebworkBodyKind.contacts: (idContacts, 'People'),
 };
 
 /// The section of each type the shots are taken of.
@@ -90,11 +89,11 @@ String goldenMarker(WebworkBodyKind type, {bool embedded = false}) =>
       WebworkBodyKind.container => 'Chapter note',
       WebworkBodyKind.dataset => 'Acme Corp',
       WebworkBodyKind.foreign => 'diagram',
+      WebworkBodyKind.contacts => 'Ada Lovelace',
       WebworkBodyKind.md ||
       WebworkBodyKind.journal ||
       WebworkBodyKind.mindmap ||
-      WebworkBodyKind.smartlist ||
-      WebworkBodyKind.contacts =>
+      WebworkBodyKind.smartlist =>
         'No editor registered for "${type.name}" sections.',
     };
 
@@ -371,6 +370,25 @@ WebworkDocument goldenDocument() {
       'application/vnd.example.diagram+yaml',
         'id: $idUnknown\nheadline: Diagram\nbody_type: application/vnd.example.diagram+yaml\n',
       ),
+    ),
+    // D41 §7 (07_woneb10): the list beside a contact.
+    WebworkSection(
+      created: goldenFixtureStamp,
+      id: idContacts,
+      headline: 'People',
+      type: WebworkBodyKind.contacts,
+      content: const {
+        'contacts': [
+          {
+            'uid': 'urn:uuid:ada',
+            'fn': 'Ada Lovelace',
+            'email': [
+              {'value': 'ada@example.org'},
+            ],
+          },
+          {'uid': 'urn:uuid:bob', 'fn': 'Bob Builder'},
+        ],
+      },
     ),
   ];
   typed.addAll([

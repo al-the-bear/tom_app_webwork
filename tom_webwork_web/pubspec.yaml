@@ -26,6 +26,10 @@ dependencies:
   # package name.
   tom_calendar_ui:
     path: ../../tom_ai/modules/tom_calendar_ui
+  # The contact widgets, mounted in tom-resources (buildkit.yaml) under its
+  # package name.
+  tom_contacts_ui:
+    path: ../../tom_ai/modules/tom_contacts_ui
   # The rich-text editor, mounted in tom-resources (buildkit.yaml) under its
   # package name.
   tom_rich_text_editor:

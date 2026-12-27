@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The Contacts area (webwork 07_woneb10, D41 §7): the root mounts `tom_contacts_ui`'s texts, and its file actions read a `.vcf` the user picks (`WebworkFilePickActions.pickFile`, the native open panel).
 - The typed settings groups (webwork 06_woneb17, D4 §5): the Configuration goldens show Sync, AI, Scripting, Agents, Cache, Layout, AI trail and Log as typed tiles with their state lines.
 - The settings are the Configuration and Account areas (webwork 06_woneb10, D4 §2.1): the root mounts `tom_configuration_ui`'s texts, binds `persistNotificationSettings`; the shell goldens show the two areas' tiles.
 - Today's AI runs from the bottom panel's AI tab (webwork 06_woneb9, D4 §2.11); the trail goldens and the trail flow show it there, resized by the bottom panel's separator.

@@ -1698,6 +1698,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_contacts_ui:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules/tom_contacts_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_core_agentic:
     dependency: "direct main"
     description:
@@ -2410,7 +2417,7 @@ packages:
       path: "../../tom_ai/modules/tom_todo_ui"
       relative: true
     source: path
-    version: "0.12.0"
+    version: "0.13.0"
   tom_tool_installer:
     dependency: transitive
     description:

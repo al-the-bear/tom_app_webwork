@@ -3731,6 +3731,11 @@
             "edit"
           ]
         },
+        "addPersonButton": {
+          "tags": [
+            "edit"
+          ]
+        },
         "cancelButton": {},
         "saveButton": {
           "tags": [
@@ -3926,6 +3931,31 @@
             "edit"
           ]
         }
+      },
+      "personPicker": {
+        "pickDialog": {},
+        "searchField": {},
+        "toChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "ccChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "bccChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "fromChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cancelButton": {}
       }
     },
     "tom_calendar_ui": {
@@ -4001,6 +4031,158 @@
       "fields": {
         "pickDateIconButton": {},
         "pickTimeIconButton": {}
+      }
+    },
+    "tom_contacts_ui": {
+      "contactCard": {
+        "editIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "exportIconButton": {
+          "tags": [
+            "export"
+          ]
+        },
+        "deleteIconButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "contactForm": {
+        "formattedNameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "givenNameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "familyNameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "organisationField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "titleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "roleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "valueField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "typesField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "preferredIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeEntryIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addEntryButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addAddressButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "streetField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "localityField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "postalCodeField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "countryField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "birthdayField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "groupsField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "noteField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "closeButton": {},
+        "cancelButton": {}
+      },
+      "contactList": {
+        "newIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "importIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "exportIconButton": {
+          "tags": [
+            "export"
+          ]
+        },
+        "allGroupsChip": {},
+        "groupChip": {}
+      },
+      "vcfImport": {
+        "reviewDialog": {},
+        "cancelButton": {},
+        "applyButton": {
+          "tags": [
+            "edit"
+          ]
+        }
       }
     },
     "tom_rich_text_editor": {
@@ -5497,6 +5679,13 @@
           "boardsTab": {},
           "linksTab": {}
         },
+        "contactsView": {},
+        "contacts": {
+          "contactsTab": {},
+          "groupsTab": {},
+          "searchTab": {},
+          "linksTab": {}
+        },
         "passwordsView": {},
         "passwords": {
           "entriesTab": {}
@@ -5748,7 +5937,33 @@
         "openLogFileAction": {},
         "cancelScriptRunAction": {},
         "showScriptResultAction": {},
-        "runScriptSectionAction": {}
+        "runScriptSectionAction": {},
+        "importVcfAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "exportVcfAction": {
+          "tags": [
+            "export"
+          ]
+        },
+        "linkToContactAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addToContactsAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteContactAction": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
       },
       "tabs": {
         "locateButton": {},
@@ -6132,6 +6347,29 @@
       },
       "sectionAreas": {
         "searchField": {}
+      },
+      "contacts": {
+        "searchField": {},
+        "backIconButton": {},
+        "pasteDialog": {},
+        "pasteField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "importButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cancelButton": {},
+        "deleteDialog": {},
+        "deleteButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
       }
     },
     "tom_webwork_forge": {
