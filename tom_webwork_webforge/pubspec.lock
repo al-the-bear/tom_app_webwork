@@ -2318,6 +2318,13 @@ packages:
       relative: true
     source: path
     version: "1.37.0"
+  tom_som_dart_scripting:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/ai_build/tom_som_dart_scripting"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_som_dart_v0:
     dependency: transitive
     description:
@@ -2403,7 +2410,7 @@ packages:
       path: "../../tom_ai/modules/tom_todo_ui"
       relative: true
     source: path
-    version: "0.10.0"
+    version: "0.11.0"
   tom_tool_installer:
     dependency: transitive
     description:
