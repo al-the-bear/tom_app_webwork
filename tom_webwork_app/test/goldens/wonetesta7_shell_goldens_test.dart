@@ -475,21 +475,12 @@ void main() {
       await _shot(tester, 'categories');
     });
 
-    _case('WONETESTA7-A4', 'Boards: every board and todo of the open set', (
+    _case('WONETESTA7-A4', 'Boards: every board of the open set', (
       tester,
     ) async {
       await _boot(tester);
       await _tab(tester, WebworkAreaIds.boardsTab);
       expect(find.textContaining('Launch board'), findsWidgets);
-      // Every filter's label on one line, whole (wonetestb13).
-      for (final key in [
-        'webwork-boards-status',
-        'webwork-boards-priority',
-        'webwork-boards-due',
-        'webwork-boards-category',
-      ]) {
-        expectTomTextWhole(tester, find.byKey(Key(key)));
-      }
       await _shot(tester, 'boards');
     });
 

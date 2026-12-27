@@ -742,6 +742,9 @@
       },
       "editSourceMessage": {
         "text": "Edit ${name}"
+      },
+      "storeEditMessage": {
+        "text": "Edit a todo from another view"
       }
     },
     "details": {
@@ -6792,6 +6795,26 @@
       },
       "switchAreaDialog": {
         "title": "Switch area"
+      },
+      "todosView": {
+        "title": "Todos"
+      },
+      "todos": {
+        "listsTab": {
+          "text": "Lists"
+        },
+        "typesTab": {
+          "text": "Types"
+        },
+        "tagsTab": {
+          "text": "Tags and categories"
+        },
+        "searchTab": {
+          "text": "Search"
+        },
+        "linksTab": {
+          "text": "Links"
+        }
       }
     },
     "actions": {
@@ -8591,6 +8614,98 @@
       },
       "kilobytesText": {
         "label": "${count} KB"
+      }
+    },
+    "todos": {
+      "allListsButton": {
+        "label": "All lists"
+      },
+      "noListsText": {
+        "label": "No lists in what this area gathers."
+      },
+      "typeFirstSwitch": {
+        "label": "The type as the first level"
+      },
+      "typesText": {
+        "label": "Item types shown"
+      },
+      "typeTodoText": {
+        "label": "Todos"
+      },
+      "typeReminderText": {
+        "label": "Reminders"
+      },
+      "typeJournalEntryText": {
+        "label": "Journal entries"
+      },
+      "typeIssueText": {
+        "label": "Issues"
+      },
+      "typeDependencyChangeText": {
+        "label": "Dependency changes"
+      },
+      "typeMindmapNodeText": {
+        "label": "Mindmap nodes"
+      },
+      "typeEmailText": {
+        "label": "Emails"
+      },
+      "typeOtherText": {
+        "label": "Other items"
+      },
+      "tagsText": {
+        "label": "Tags"
+      },
+      "categoriesText": {
+        "label": "Categories"
+      },
+      "noTagsText": {
+        "label": "No item carries a tag or a category."
+      },
+      "searchField": {
+        "label": "Search titles and text"
+      },
+      "clearFiltersButton": {
+        "label": "Clear filters"
+      },
+      "emptyText": {
+        "label": "No items here."
+      },
+      "homeText": {
+        "label": "At home in this list"
+      },
+      "memberText": {
+        "label": "A member of this list, at home in ${home}"
+      },
+      "openToEditText": {
+        "label": "Open its document to change it"
+      },
+      "rowMenuIconButton": {
+        "tooltip": "More actions"
+      },
+      "makeTodoButton": {
+        "label": "Make todo"
+      },
+      "moveToRemindersButton": {
+        "label": "Move to Reminders"
+      },
+      "allFieldsButton": {
+        "label": "All fields"
+      },
+      "openInListButton": {
+        "label": "Open in its list"
+      },
+      "setStatusText": {
+        "label": "Set the status"
+      },
+      "makeTodoText": {
+        "label": "Make todo"
+      },
+      "moveToRemindersText": {
+        "label": "Move to Reminders"
+      },
+      "editTodoText": {
+        "label": "Edit the todo"
       }
     }
   },

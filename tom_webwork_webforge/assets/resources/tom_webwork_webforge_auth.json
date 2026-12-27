@@ -5276,7 +5276,15 @@
         "account": {
           "accountTab": {}
         },
-        "switchAreaDialog": {}
+        "switchAreaDialog": {},
+        "todosView": {},
+        "todos": {
+          "listsTab": {},
+          "typesTab": {},
+          "tagsTab": {},
+          "searchTab": {},
+          "linksTab": {}
+        }
       },
       "actions": {
         "showDocumentsAction": {},
@@ -5842,6 +5850,29 @@
       "gathering": {
         "everyDocumentButton": {},
         "openItemButton": {}
+      },
+      "todos": {
+        "allListsButton": {},
+        "typeFirstSwitch": {},
+        "searchField": {},
+        "clearFiltersButton": {},
+        "rowMenuIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "makeTodoButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveToRemindersButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "allFieldsButton": {},
+        "openInListButton": {}
       }
     },
     "tom_webwork_forge": {
