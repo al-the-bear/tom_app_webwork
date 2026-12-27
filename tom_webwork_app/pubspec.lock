@@ -484,6 +484,70 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.0"
+  flutter_inappwebview:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview"
+      relative: true
+    source: path
+    version: "6.2.0-beta.3"
+  flutter_inappwebview_android:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_android"
+      relative: true
+    source: path
+    version: "1.2.0-beta.3"
+  flutter_inappwebview_internal_annotations:
+    dependency: transitive
+    description:
+      name: flutter_inappwebview_internal_annotations
+      sha256: e30fba942e3debea7b7e6cdd4f0f59ce89dd403a9865193e3221293b6d1544c6
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.3.0"
+  flutter_inappwebview_ios:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_ios"
+      relative: true
+    source: path
+    version: "1.2.0-beta.3"
+  flutter_inappwebview_linux:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_linux"
+      relative: true
+    source: path
+    version: "0.1.0-beta.1"
+  flutter_inappwebview_macos:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_macos"
+      relative: true
+    source: path
+    version: "1.2.0-beta.3"
+  flutter_inappwebview_platform_interface:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_platform_interface"
+      relative: true
+    source: path
+    version: "1.4.0-beta.3"
+  flutter_inappwebview_web:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_web"
+      relative: true
+    source: path
+    version: "1.2.0-beta.3"
+  flutter_inappwebview_windows:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_windows"
+      relative: true
+    source: path
+    version: "0.7.0-beta.3"
   flutter_lints:
     dependency: "direct dev"
     description:
@@ -1397,7 +1461,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_configuration_ui"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.5.0"
   tom_contacts_model:
     dependency: transitive
     description:
@@ -1534,7 +1598,7 @@ packages:
     source: path
     version: "0.4.0"
   tom_file_session:
-    dependency: "direct dev"
+    dependency: "direct main"
     description:
       path: "../../tom_ai/modules/tom_file_session"
       relative: true
@@ -1548,7 +1612,7 @@ packages:
     source: path
     version: "0.3.0"
   tom_file_system:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: tom_file_system
       sha256: "4f47d08d7a31bb972f9d83e2680f4025325272f5b28ae87aa6cc35a52c0398c3"
@@ -1577,14 +1641,35 @@ packages:
       path: "../../tom_ai/modules_forge/tom_forge_core"
       relative: true
     source: path
-    version: "3.0.0"
+    version: "3.2.0"
   tom_forge_kit:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../tom_ai/modules_forge/tom_forge_kit"
       relative: true
     source: path
     version: "0.2.0"
+  tom_forge_office_lok:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules_forge/tom_forge_office_lok"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_pdf_pdfium:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules_forge/tom_forge_pdf_pdfium"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_pdf_pdfjs:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules_forge/tom_forge_pdf_pdfjs"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_quest_view:
     dependency: "direct dev"
     description:
@@ -1657,6 +1742,41 @@ packages:
     dependency: "direct dev"
     description:
       path: "../../tom_ai/modules_forge/tom_md_editor"
+      relative: true
+    source: path
+    version: "0.2.0"
+  tom_office_editor:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_office_editor"
+      relative: true
+    source: path
+    version: "0.9.0"
+  tom_office_protocol:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_office_protocol"
+      relative: true
+    source: path
+    version: "0.8.0"
+  tom_pdf_editor:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_pdf_editor"
+      relative: true
+    source: path
+    version: "0.3.0"
+  tom_pdf_pdfium:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_pdf_pdfium"
+      relative: true
+    source: path
+    version: "0.4.0"
+  tom_pdf_pdfjs:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_pdf_pdfjs"
       relative: true
     source: path
     version: "0.2.0"

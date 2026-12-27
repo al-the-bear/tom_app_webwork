@@ -96,6 +96,24 @@ tom-resources:
     # by tom_webwork_ui's contacts section under its package name.
     - scope: tom_contacts_ui
       package: tom_contacts_ui
+    # The office and PDF adapters a document's file sections open in
+    # (07_woneb11), each under its package's name, and the components they
+    # host, at the root, where those read their words when built outside a
+    # scope of theirs.
+    - scope: tom_forge_office_lok
+      package: tom_forge_office_lok
+    - scope: tom_forge_pdf_pdfium
+      package: tom_forge_pdf_pdfium
+    - scope: tom_forge_pdf_pdfjs
+      package: tom_forge_pdf_pdfjs
+    - scope: tom_office_editor
+      package: tom_office_editor
+    - scope: tom_pdf_editor
+      package: tom_pdf_editor
+    - scope: tom_pdf_pdfium
+      package: tom_pdf_pdfium
+    - scope: tom_pdf_pdfjs
+      package: tom_pdf_pdfjs
     # The rich-text editor, its tool bar (the shell's formatting group) and
     # the Markdown file editor, constructed by tom_webwork_documents,
     # tom_webwork_ui and tom_webwork_workspace under its package name.

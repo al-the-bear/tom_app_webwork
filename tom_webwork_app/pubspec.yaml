@@ -126,6 +126,23 @@ dependencies:
   # Tom Core's texts and authorization: TomTexts for the root's own texts,
   # the catalogue the root installs before its first widget.
   tom_core_kernel_base: ^1.5.1
+  # The office and PDF editors a document's file sections open in (07_woneb11,
+  # WF-1, WF-2): LibreOfficeKit, PDFium, and pdf.js under Open With; their
+  # texts mounted in tom-resources (buildkit.yaml) under their names.
+  tom_forge_office_lok:
+    path: ../../tom_ai/modules_forge/tom_forge_office_lok
+  tom_forge_pdf_pdfium:
+    path: ../../tom_ai/modules_forge/tom_forge_pdf_pdfium
+  tom_forge_pdf_pdfjs:
+    path: ../../tom_ai/modules_forge/tom_forge_pdf_pdfjs
+  # The storage hook the office and PDF editors take (webworkKitStorageOf);
+  # the Workspace browser's filter presets the integration test names.
+  tom_file_session:
+    path: ../../tom_ai/modules/tom_file_session
+  tom_file_system: ^0.2.1
+  # The kit's state store of this device (ForgeFileStateStore).
+  tom_forge_kit:
+    path: ../../tom_ai/modules_forge/tom_forge_kit
 
 dev_dependencies:
   # The shipped-summary check (test/shipped_summary_stamps_test.dart).
@@ -185,9 +202,6 @@ dev_dependencies:
   # The in-memory git server and a repository on disk, for the git tier's
   # flow test.
   tom_git: ^0.3.0
-  # The Workspace browser's filter presets, named by the integration test.
-  tom_file_session:
-    path: ../../tom_ai/modules/tom_file_session
   # The shared todo model and the *.todo.yaml codec (tom_modules), at its
   # latest version: every reader of todo files takes the newest fields.
   tom_todo_model: ^8.0.0

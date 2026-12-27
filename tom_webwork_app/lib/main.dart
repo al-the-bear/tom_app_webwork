@@ -23,6 +23,18 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_file_session/io.dart' show tomDocumentStorageOf;
+import 'package:tom_file_session/tom_file_session.dart' show TomDocumentStorage;
+import 'package:tom_file_system/io.dart' show TomLocalFileSystem;
+import 'package:tom_file_system/tom_file_system.dart' show TomFileSystem;
+import 'package:tom_forge_kit/tom_forge_kit.dart'
+    show ForgeFileStateStore, ForgeKitModule;
+import 'package:tom_forge_office_lok/tom_forge_office_lok.dart'
+    show ForgeOfficeLokModule;
+import 'package:tom_forge_pdf_pdfium/tom_forge_pdf_pdfium.dart'
+    show ForgePdfiumModule;
+import 'package:tom_forge_pdf_pdfjs/tom_forge_pdf_pdfjs.dart'
+    show ForgePdfJsModule;
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_file_drop/tom_webwork_file_drop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -108,6 +120,9 @@ Future<void> main(List<String> arguments) async {
       // D4 §2.10: reminders and appointments also ring as the operating
       // system's notifications.
       systemNotifier: WebworkLocalSystemNotifier(),
+      // 07_woneb11: the office and PDF editors a document's file sections
+      // open in.
+      kitModules: webworkDesktopKitModules,
     ),
   );
 }
@@ -244,7 +259,14 @@ class WebworkApp extends StatefulWidget {
     this.trailDirectory,
     this.workingDirectory,
     this.systemNotifier,
+    this.kitModules,
   });
+
+  /// The kit modules the root adds to its kit: [main] passes
+  /// [webworkDesktopKitModules] (the office and PDF editors); a test builds
+  /// the app without them, so no LibreOffice detection runs in its widget
+  /// tests.
+  final List<ForgeKitModule> Function()? kitModules;
 
   /// D13 §12.6: the trail directory `--trail-dir` named, or null.
   final String? trailDirectory;
@@ -712,8 +734,23 @@ class _WebworkAppState extends State<WebworkApp> {
     if (widget.systemNotifier case final notifier?) {
       unawaited(_app.bindSystemNotifier(notifier));
     }
-    // D4 §2.2: the kit the Documents area's editors are drawn with.
-    _app.kitApi = webworkKitApi(_app);
+    // D4 §2.2: the kit the Documents area's editors are drawn with; the
+    // office and PDF editors (07_woneb11, WF-1, WF-2) open a document's file
+    // sections there, each under its package's name.
+    final kit = webworkKitApi(
+      _app,
+      // The kit's settings of this device (the LibreOffice path, the editor
+      // defaults) beside the device files, never synced.
+      stateStore: ForgeFileStateStore(
+        TomLocalFileSystem(widget.dataDirectory),
+        folder: 'kit/',
+      ),
+    );
+    for (final module
+        in widget.kitModules?.call() ?? const <ForgeKitModule>[]) {
+      kit.registerModule(module);
+    }
+    _app.kitApi = kit;
     // D13 §2.3 / §9: the hosted workspace pin reaches the transport. The
     // controller notifies when its settings are adopted at hydration and when
     // the panel applies a new pin; either way a changed pin rebuilds the
@@ -1101,3 +1138,41 @@ class _WebworkAppState extends State<WebworkApp> {
     );
   }
 }
+
+/// The kit modules of the desktop application (07_woneb11; WF-1, WF-2):
+/// Forge's LibreOfficeKit, PDFium and pdf.js adapters, each constructed under
+/// its package's name, with Webwork's storage hook.
+List<ForgeKitModule> webworkDesktopKitModules() => [
+  webworkInPackageScope(
+    'tom_forge_office_lok',
+    () => ForgeOfficeLokModule(
+      openExternal: webworkDesktopOpenUri,
+      storageOf: webworkKitStorageOf,
+    ),
+  ),
+  webworkInPackageScope(
+    'tom_forge_pdf_pdfium',
+    () => ForgePdfiumModule(
+      openExternal: webworkDesktopOpenUri,
+      storageOf: webworkKitStorageOf,
+    ),
+  ),
+  webworkInPackageScope(
+    'tom_forge_pdf_pdfjs',
+    () => ForgePdfJsModule(
+      openExternal: webworkDesktopOpenUri,
+      storageOf: webworkKitStorageOf,
+    ),
+  ),
+];
+
+/// Where a file of the kit's file system is stored, for the office and PDF
+/// editors: the mount of Webwork's joined file system that holds it (a local
+/// file keeps its path; a file section opens on a working copy).
+TomDocumentStorage? webworkKitStorageOf(TomFileSystem fileSystem, Uri uri) =>
+    tomDocumentStorageOf(
+      fileSystem is WebworkJoinedFileSystem
+          ? fileSystem.mountOf(uri) ?? fileSystem
+          : fileSystem,
+      uri,
+    );

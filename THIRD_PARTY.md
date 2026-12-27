@@ -47,6 +47,10 @@ nothing declares, and when the AI server payload names a package with no row.
 | `tom_rich_text_editor` | Tom workspace, `tom_ai/modules/tom_rich_text_editor`, Peter Nicolai Alexis Kyaw | BSD-3-Clause (the `appflowy_editor` fork it declares is used under MPL-2.0, as the libraries' `THIRD_PARTY.md` states) | `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge` — the rich-text editor, its tool bar and the Markdown file editor, whose texts each root mounts and installs |
 | `tom_sheet_ui` | Tom workspace, `tom_ai/modules/tom_sheet_ui`, Peter Nicolai Alexis Kyaw | BSD-3-Clause (the `pluto_grid` fork it declares is MIT, as the libraries' `THIRD_PARTY.md` states) | `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge` — the spreadsheet grid, whose texts each root mounts and installs |
 | `tom_forge_quest_view` | Tom Forge, `tom_ai/modules_forge/tom_forge_quest_view`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_webforge` — the quest view (its own package, without the panel shell), whose texts and declarations each root mounts under its package name |
+| `tom_forge_office_lok` | Tom Forge, `tom_ai/modules_forge/tom_forge_office_lok`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app` — the LibreOfficeKit office editor a document's office file sections open in (07_woneb11, WF-1), over `tom_office_editor`; its texts and declarations mounted under its package name |
+| `tom_forge_pdf_pdfium` | Tom Forge, `tom_ai/modules_forge/tom_forge_pdf_pdfium`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app` — the PDFium PDF editor, the default for a PDF file section, over `tom_pdf_editor` and `tom_pdf_pdfium` |
+| `tom_forge_pdf_pdfjs` | Tom Forge, `tom_ai/modules_forge/tom_forge_pdf_pdfjs`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app` — the pdf.js view under *Open with*, over `tom_pdf_pdfjs` |
+| `tom_file_system` | Tom workspace, `tom_ai/basics/tom_file_system`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app` — the file system the office and PDF editors' storage hook takes |
 | `tom_core_kernel_base` | Tom workspace, `tom_ai/core/tom_core_kernel_base`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_web` — Tom Core's texts and authorization: the root's own texts (`TomTexts`) and the catalogue adapter each root installs before its first widget |
 | `tom_flutter_ui` | Tom workspace, `tom_ai/core/tom_flutter_ui`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_web` — the Tom widgets the root's own iCalendar paste dialog is drawn with, their texts and grades read by id |
 | `tom_annotations_ui` | Tom workspace, `tom_ai/modules/tom_annotations_ui`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge` — the annotation panel's texts and declarations, mounted under its package name |
@@ -61,7 +65,7 @@ nothing declares, and when the AI server payload names a package with no row.
 | `tom_core_sync` | Tom workspace, `tom_ai/core_extension/tom_core_sync`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_web` — the keyed three-way merge, conflict records, the history port and its file-medium store, and the sync engine and scheduler |
 | `tom_kdbx_store` | Tom workspace, `tom_ai/core_extension/tom_kdbx_store`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_web` — the KDBX record store, entry history behind the sync history port, the assets entry, the encrypted settings container with its key, token, location and identity groups, and the KDBX key binding |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_web` |
-| `tom_forge_kit` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_webforge` — Forge's kit: Webwork's Forge module is constructed in its package's scope (`forgeInScope`), where the root mounts its texts |
+| `tom_forge_kit` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_webforge` — Forge's kit: Webwork's Forge module is constructed in its package's scope (`forgeInScope`), where the root mounts its texts; the desktop root keeps the kit's settings of the device in its `ForgeFileStateStore` |
 | `tom_forge_suite` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_webforge` — Tom Forge as a library: its modules, the tom_forge application, the launcher an app built on Forge starts from, and the Dart editor's summaries it carries |
 | `tom_specs_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_webforge` — the TomSpecs document editor, offered for a `*.docspecs.yaml` / `*.tomspecs.yaml` beside the YAML editor |
 | `tom_dart_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge` |
@@ -111,6 +115,39 @@ under the **SIL Open Font License 1.1**, whose text is beside it in
 so do `tom_webwork_app`'s goldens. The file sits outside `lib/` and is declared
 as no Flutter asset, so it travels with the package's source and never into an
 application's bundle.
+
+## Vendored and shipped components
+
+Native and web components that reach a user of the desktop application
+without being a Dart package: vendored in a Tom package (its `third_party/`
+folders and the licence files of its assets) or loaded from the binaries
+layer. The Dart audit above does not see them;
+`tom_webwork_app/test/woneb11_vendored_components_test.dart` lists every
+vendored component of the Tom packages the desktop application links and
+fails when one has no row here (its folder, `<package>/<folder>` in
+backticks, in the *Where* column; a component outside the Tom packages is
+named without backticks), when a row names a folder that holds none, or when
+a licence file in it is outside the admitted families: the permissive ones
+above, for fonts and data the SIL Open Font License 1.1 and CC0-1.0, and
+MPL-2.0 (file-level copyleft) when the component says where its source is (a
+`SOURCE.md` beside it or a URL in its row). The licence texts are beside
+each component; each Tom package's own `THIRD_PARTY.md` describes what it
+vendors.
+
+Programs the application starts as processes from the binaries layer (the
+office editor's LibreOfficeKit helper `tom_office_host`) are no packages the
+application links. The same test checks them from `tom_binaries/LICENSE`:
+every binary names its package, and every component that package vendors has
+a row in the package's own `THIRD_PARTY.md` and an admitted licence, MPL-2.0
+with its source included.
+
+| Component | Where | Licence | How it reaches a user |
+| --- | --- | --- | --- |
+| PDFium — its public headers (pdfium-binaries `chromium/8152`) | `tom_pdf_pdfium/third_party/pdfium` | BSD-3-Clause | read at build time into the FFI bindings; not shipped as files |
+| PDFium — the library `libpdfium` per platform (`.dylib` on macOS, `.so` on Linux, `.dll` on Windows) | the binaries layer (the tom_binaries repository, pdfium/*platform*/) | BSD-3-Clause, with permissive third-party code built in (FreeType, HarfBuzz, ICU, libjpeg-turbo, OpenJPEG, libpng, zlib, lcms2, abseil), one text each in its `licenses/` folder | loaded at run time by the PDF editor; not shipped inside the app |
+| pdf.js 6.5.438 (Mozilla), the legacy viewer build and its viewer components | `tom_pdf_pdfjs/third_party/pdfjs` | Apache-2.0; its data: OpenJPEG BSD-2-Clause, the JBIG2 decoder BSD-3-Clause, qcms and QuickJS MIT, the CMaps BSD-3-Clause (Adobe), the ICC profiles CC0-1.0, the Foxit fonts BSD-3-Clause, Liberation Sans 2.1.5 OFL-1.1 | shipped as Flutter assets, served to the pdf.js view's webview (`tom_forge_pdf_pdfjs` → `tom_pdf_pdfjs`) |
+| The LibreOfficeKit helper `tom_office_host` — BSD-3-Clause, built with LibreOffice's MPL-2.0 LibreOfficeKit headers (LibreOffice `libreoffice-26.8.3.1`, unmodified) and the FFIgen bindings of them, their Source Code Form named in `tom_office_host/third_party/libreofficekit/SOURCE.md` and the files themselves (`tom_office_host/THIRD_PARTY.md`) | the binaries layer (the tom_binaries repository, tom/*platform*/) | BSD-3-Clause; the LibreOfficeKit headers MPL-2.0 | started as a process by the office editor; not shipped inside the app |
+| LibreOffice | the user's own installation (detected; installed by the user through the install help, never by Webwork) | MPL-2.0 (LibreOffice) | used by the helper as installed; never shipped, never bundled |
 
 ## The AI server payload
 
