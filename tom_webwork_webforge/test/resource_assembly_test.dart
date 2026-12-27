@@ -50,6 +50,10 @@ const _notYetMounted = <String, String>{
   'tom_dart_analysis':
       'no texts of its own: the script editor it scopes is tom_dart_editor\'s '
       '(05d_woneb10 checked)',
+  'tom_d4rt_flutter':
+      'the D4rt interpreter\'s Flutter bridges, which the TomSpecs editor\'s '
+      'live Flutter-layout preview runs on (tom_specs_document_editor), '
+      'shows nothing of its own',
   'tom_flutter_ui': _tomCore,
   'tom_flutter_ui_forms': _tomCore,
   'tom_forge_code_editors':

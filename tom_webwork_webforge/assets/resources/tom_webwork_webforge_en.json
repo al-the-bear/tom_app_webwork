@@ -6629,7 +6629,13 @@
         "text": "recursive type · ${type}"
       },
       "layoutPreviewMessage": {
-        "text": "Flutter layout — source preview; the live render is not implemented yet (OE-3a)"
+        "text": "Flutter layout — live preview"
+      },
+      "layoutRenderFailedMessage": {
+        "text": "Flutter layout — not rendered: ${reason}"
+      },
+      "layoutSourceOnlyMessage": {
+        "text": "Flutter layout — source only; the live preview is not available on the web"
       },
       "emptyValueText": {
         "label": "(empty)"
