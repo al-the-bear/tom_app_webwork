@@ -650,6 +650,72 @@
             "edit"
           ]
         }
+      },
+      "journal": {
+        "newEntryIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "quickTitleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "quickTextField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addEntryButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "showMoreButton": {},
+        "openDocumentButton": {},
+        "removeButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "openAsTodoButton": {},
+        "openInTodoViewButton": {},
+        "entryOptionsSelect": {},
+        "moveToTodoMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "editAsTodoMenuItem": {},
+        "removeMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "journalEntry": {
+        "titleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "dateChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "textField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "closeButton": {},
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
       }
     },
     "tom_calendar_ui": {
@@ -2261,6 +2327,11 @@
           "listsTab": {},
           "searchTab": {},
           "linksTab": {}
+        },
+        "journalView": {},
+        "journal": {
+          "journalsTab": {},
+          "linksTab": {}
         }
       },
       "actions": {
@@ -2865,6 +2936,23 @@
           ]
         },
         "allFieldsButton": {}
+      },
+      "journal": {
+        "newJournalButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "journalOptionsIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteJournalMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        }
       }
     },
     "tom_forge_quest_view": {

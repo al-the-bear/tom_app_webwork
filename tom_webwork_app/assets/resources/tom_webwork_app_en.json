@@ -1912,6 +1912,86 @@
       "saveButton": {
         "label": "Save"
       }
+    },
+    "journal": {
+      "countMessage": {
+        "one": "1 entry",
+        "other": "${count} entries"
+      },
+      "newEntryIconButton": {
+        "tooltip": "New entry"
+      },
+      "quickTitleField": {
+        "label": "Title"
+      },
+      "quickTextField": {
+        "label": "Text (Markdown)"
+      },
+      "addEntryButton": {
+        "label": "Add entry"
+      },
+      "emptyText": {
+        "label": "No entries yet."
+      },
+      "noDateText": {
+        "label": "No date"
+      },
+      "showMoreButton": {
+        "label": "Show ${count} more"
+      },
+      "alsoInText": {
+        "label": "also in ${journals}"
+      },
+      "notLoadedText": {
+        "label": "Not loaded"
+      },
+      "openDocumentButton": {
+        "label": "Open"
+      },
+      "migratedText": {
+        "label": "Migrated to todo · ${status}"
+      },
+      "removeButton": {
+        "label": "Remove from journal"
+      },
+      "openAsTodoButton": {
+        "label": "Open as todo"
+      },
+      "openInTodoViewButton": {
+        "label": "Open in Todo View"
+      },
+      "entryOptionsSelect": {
+        "tooltip": "Entry options"
+      },
+      "moveToTodoMenuItem": {
+        "label": "Move to todo"
+      },
+      "editAsTodoMenuItem": {
+        "label": "Edit as todo"
+      },
+      "removeMenuItem": {
+        "label": "Remove from journal"
+      }
+    },
+    "journalEntry": {
+      "headingText": {
+        "label": "Journal entry"
+      },
+      "titleField": {
+        "label": "Title"
+      },
+      "dateChip": {
+        "label": "${day}, ${time}"
+      },
+      "textField": {
+        "label": "Text (Markdown)"
+      },
+      "closeButton": {
+        "label": "Close"
+      },
+      "saveButton": {
+        "label": "Save"
+      }
     }
   },
   "tom_calendar_ui": {
@@ -7048,6 +7128,17 @@
         "linksTab": {
           "text": "Links"
         }
+      },
+      "journalView": {
+        "title": "Journal"
+      },
+      "journal": {
+        "journalsTab": {
+          "text": "Journals"
+        },
+        "linksTab": {
+          "text": "Links"
+        }
       }
     },
     "actions": {
@@ -9032,6 +9123,56 @@
       },
       "allFieldsButton": {
         "label": "All fields…"
+      }
+    },
+    "journal": {
+      "personalHeadingText": {
+        "label": "My journals"
+      },
+      "otherHeadingText": {
+        "label": "Other journals"
+      },
+      "noJournalsText": {
+        "label": "No journal yet."
+      },
+      "noJournalSelectedText": {
+        "label": "Choose or create a journal."
+      },
+      "newJournalButton": {
+        "label": "New journal"
+      },
+      "newJournalNameText": {
+        "label": "Journal"
+      },
+      "newJournalText": {
+        "label": "New journal"
+      },
+      "journalOptionsIconButton": {
+        "tooltip": "Journal options"
+      },
+      "deleteJournalMenuItem": {
+        "label": "Delete journal"
+      },
+      "deleteJournalText": {
+        "label": "Delete journal"
+      },
+      "entriesListNameText": {
+        "label": "Journal entries"
+      },
+      "quickAddText": {
+        "label": "Add journal entry"
+      },
+      "editEntryText": {
+        "label": "Edit journal entry"
+      },
+      "moveToTodoText": {
+        "label": "Move to todo"
+      },
+      "removeText": {
+        "label": "Remove from journal"
+      },
+      "todoDetailsText": {
+        "label": "Edit todo"
       }
     }
   },
