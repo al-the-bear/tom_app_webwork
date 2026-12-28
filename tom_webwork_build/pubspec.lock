@@ -33,14 +33,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.7.0"
-  asn1lib:
-    dependency: transitive
-    description:
-      name: asn1lib
-      sha256: ee77cac69a65f809e24c902f68c0e7c733312d301b367cc698cc3aed8b6c884a
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.6.9"
   async:
     dependency: transitive
     description:
@@ -153,14 +145,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.8"
-  cryptography:
-    dependency: transitive
-    description:
-      name: cryptography
-      sha256: "3eda3029d34ec9095a27a198ac9785630fe525c0eb6a49f3d575272f8e792ef0"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.9.0"
   csv:
     dependency: transitive
     description:
@@ -177,14 +161,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.1.2"
-  dart_jsonwebtoken:
-    dependency: transitive
-    description:
-      name: dart_jsonwebtoken
-      sha256: "10e8d97e1b15f386b41f42743d39eb4773bcf6a32086b9971a685932495af4c2"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.4.2"
   dcli_common:
     dependency: transitive
     description:
@@ -409,14 +385,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.9.1"
-  petitparser:
-    dependency: transitive
-    description:
-      name: petitparser
-      sha256: c57b021ad4ce3cb6a3bb9b8d7dbd204b4d4326456c06557255dc11d454ed2db5
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.4.0"
   pointycastle:
     dependency: transitive
     description:
@@ -641,77 +609,37 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.22"
-  timezone:
-    dependency: transitive
-    description:
-      name: timezone
-      sha256: "9f4e5a1a0e4fef7dd3424842c0575db01bfb7a11730e8d55753fcd5c5c98767b"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.11.2"
   tom_aibuild_base:
     dependency: transitive
     description:
       name: tom_aibuild_base
-      sha256: a9c95695a4529b474b733ac6904b9fb95bd4f982ed016db21b10b0d8c71af609
+      sha256: "4769dbf9be63da2be3ec27a67ed6ff77ee90ad67d0ac85495ae0156a18092fb9"
       url: "https://pub.dev"
     source: hosted
-    version: "0.35.1"
-  tom_basics:
-    dependency: transitive
-    description:
-      name: tom_basics
-      sha256: "912ef13b83593de3306f4697a1bd5a2809454b03ce3b07d16d00b1660330f4d2"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.8.0"
+    version: "0.35.3"
   tom_build_base:
     dependency: "direct main"
     description:
       name: tom_build_base
-      sha256: "7f32be9ee196de38a0b757224a51430428c0aaeb671a36ce6c6ff979343aed6c"
+      sha256: dbc667437886cb7a294745d4362c4f60ac967f5c942989da50af0adb1e45d04e
       url: "https://pub.dev"
     source: hosted
-    version: "2.79.0"
+    version: "2.80.2"
   tom_build_kit:
     dependency: "direct dev"
     description:
       path: "../../tom_ai/basics/tom_build_kit"
       relative: true
     source: path
-    version: "1.99.0"
-  tom_core_kernel:
-    dependency: transitive
-    description:
-      name: tom_core_kernel
-      sha256: "01a32c8c4d559a1295948d091583967414c42db03d51b320be9baba090e17040"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.26.1"
-  tom_core_kernel_base:
-    dependency: transitive
-    description:
-      name: tom_core_kernel_base
-      sha256: abf9b27ada08502bcc2281b955e5cd0420cae36608828eaf40b5f6112aa3320e
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.5.1"
-  tom_crypto:
-    dependency: transitive
-    description:
-      name: tom_crypto
-      sha256: "573d33ac14d388d8debe8a026a0beeb8cdcfc0c4c7ee138915f17f450e7e07b9"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.19.0"
+    version: "1.100.0"
   tom_d4rt:
     dependency: transitive
     description:
       name: tom_d4rt
-      sha256: fe2eda068b9cdcff7819a3364a88d91d3be6e89684caed2eb7e969e60c23f844
+      sha256: "1434aa90613ffb3c04d0d6132d1021cb8c21d2b2ac055266e1c02b4ea880588a"
       url: "https://pub.dev"
     source: hosted
-    version: "1.297.1"
+    version: "1.298.0"
   tom_dcli:
     dependency: transitive
     description:
@@ -736,14 +664,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.2.0"
-  tom_reflection:
-    dependency: transitive
-    description:
-      name: tom_reflection
-      sha256: "28230720a56a42f1f293515771ed5d8bf1c0173019db483179f35c406d9e32bb"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.2.1"
   tom_som_dart_runtime:
     dependency: transitive
     description:
@@ -784,14 +704,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.9"
-  unorm_dart:
-    dependency: transitive
-    description:
-      name: unorm_dart
-      sha256: aed23e9145c2998dfeafc2a0aa6d8d4a44e97427a826db80b587a2d6688f69a8
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.3.4"
   uri:
     dependency: transitive
     description:
@@ -872,14 +784,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.4.0"
-  xml:
-    dependency: transitive
-    description:
-      name: xml
-      sha256: "971043b3a0d3da28727e40ed3e0b5d18b742fa5a68665cca88e74b7876d5e025"
-      url: "https://pub.dev"
-    source: hosted
-    version: "6.6.1"
   yaml:
     dependency: "direct main"
     description:
