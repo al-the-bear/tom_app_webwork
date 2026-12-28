@@ -3187,6 +3187,18 @@
       "wrongPasswordText": {
         "label": "Wrong password. Try again."
       },
+      "placeText": {
+        "label": "${headline} in ${document}"
+      },
+      "rememberedDidNotFitText": {
+        "label": "The password remembered in this document did not fit."
+      },
+      "rememberCheckbox": {
+        "label": "Remember in this document"
+      },
+      "replaceRememberedCheckbox": {
+        "label": "Replace the remembered password"
+      },
       "passwordField": {
         "label": "Password"
       },
@@ -6512,6 +6524,9 @@
       },
       "editPreferencesText": {
         "label": "Edit preferences"
+      },
+      "rememberOfficePasswordText": {
+        "label": "Remember office file password"
       },
       "recordConflictText": {
         "label": "Record conflict"
@@ -10321,6 +10336,29 @@
       },
       "saveButton": {
         "label": "Save"
+      }
+    },
+    "officePasswordList": {
+      "passwordsDialog": {
+        "title": "Passwords of protected files"
+      },
+      "introText": {
+        "label": "${document} holds protected office files with no remembered password. Enter their passwords to remember them in this document, or skip a file: it asks when you open it."
+      },
+      "passwordField": {
+        "label": "${name}"
+      },
+      "skipButton": {
+        "label": "Skip"
+      },
+      "dontSkipButton": {
+        "label": "Don't skip"
+      },
+      "notNowButton": {
+        "label": "Not now"
+      },
+      "rememberButton": {
+        "label": "Remember"
       }
     }
   }

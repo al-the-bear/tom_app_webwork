@@ -1991,6 +1991,16 @@
             "secret"
           ]
         },
+        "rememberCheckbox": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "replaceRememberedCheckbox": {
+          "tags": [
+            "secret"
+          ]
+        },
         "openReadOnlyButton": {},
         "openButton": {
           "tags": [
@@ -6404,6 +6414,22 @@
         "cancelButton": {},
         "dontSaveButton": {},
         "saveButton": {}
+      },
+      "officePasswordList": {
+        "passwordsDialog": {},
+        "passwordField": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "skipButton": {},
+        "dontSkipButton": {},
+        "notNowButton": {},
+        "rememberButton": {
+          "tags": [
+            "secret"
+          ]
+        }
       }
     },
     "tom_webwork_forge": {

@@ -48,6 +48,7 @@ import 'package:tom_llm/io.dart';
 import 'src/diagnostics_log.dart';
 import 'src/launch_arguments.dart';
 import 'src/local_file_actions.dart';
+import 'src/office_passwords.dart';
 import 'src/texts.dart';
 
 import 'package:tom_webwork_scripts/d4rt.dart';
@@ -262,11 +263,11 @@ class WebworkApp extends StatefulWidget {
     this.kitModules,
   });
 
-  /// The kit modules the root adds to its kit: [main] passes
-  /// [webworkDesktopKitModules] (the office and PDF editors); a test builds
-  /// the app without them, so no LibreOffice detection runs in its widget
-  /// tests.
-  final List<ForgeKitModule> Function()? kitModules;
+  /// The kit modules the root adds to its kit, for the application's state:
+  /// [main] passes [webworkDesktopKitModules] (the office and PDF editors); a
+  /// test builds the app without them, so no LibreOffice detection runs in
+  /// its widget tests.
+  final List<ForgeKitModule> Function(WebworkAppState app)? kitModules;
 
   /// D13 §12.6: the trail directory `--trail-dir` named, or null.
   final String? trailDirectory;
@@ -747,7 +748,7 @@ class _WebworkAppState extends State<WebworkApp> {
       ),
     );
     for (final module
-        in widget.kitModules?.call() ?? const <ForgeKitModule>[]) {
+        in widget.kitModules?.call(_app) ?? const <ForgeKitModule>[]) {
       kit.registerModule(module);
     }
     _app.kitApi = kit;
@@ -1141,13 +1142,16 @@ class _WebworkAppState extends State<WebworkApp> {
 
 /// The kit modules of the desktop application (07_woneb11; WF-1, WF-2):
 /// Forge's LibreOfficeKit, PDFium and pdf.js adapters, each constructed under
-/// its package's name, with Webwork's storage hook.
-List<ForgeKitModule> webworkDesktopKitModules() => [
+/// its package's name, with Webwork's storage hook; the office editor asks
+/// [app]'s KDBX documents for the passwords of their protected files and
+/// remembers them there (07_woneb17).
+List<ForgeKitModule> webworkDesktopKitModules(WebworkAppState app) => [
   webworkInPackageScope(
     'tom_forge_office_lok',
     () => ForgeOfficeLokModule(
       openExternal: webworkDesktopOpenUri,
       storageOf: webworkKitStorageOf,
+      passwords: WebworkDesktopOfficePasswords(WebworkOfficePasswordStore(app)),
     ),
   ),
   webworkInPackageScope(
