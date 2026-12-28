@@ -15,7 +15,8 @@ import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/testing.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_webwork_app/src/office_passwords.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart'
+    show WebworkOfficePasswordHost;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -67,7 +68,7 @@ void main() {
     addTearDown(app.dispose);
     const locator = 'mem:/w/plans.webwork.kdbx';
     final document = _open(app, locator);
-    final host = WebworkDesktopOfficePasswords(WebworkOfficePasswordStore(app));
+    final host = WebworkOfficePasswordHost(() => app);
     final uri = app.sectionFiles.uriOfSection(locator, _budget).toString();
 
     final place = host.placeOf(uri)!;
@@ -94,7 +95,7 @@ void main() {
     addTearDown(app.dispose);
     const locator = 'mem:/w/plans.webwork';
     final document = _open(app, locator);
-    final host = WebworkDesktopOfficePasswords(WebworkOfficePasswordStore(app));
+    final host = WebworkOfficePasswordHost(() => app);
     final uri = app.sectionFiles.uriOfSection(locator, _budget).toString();
     expect(host.placeOf(uri), isNull);
     await host.remember(uri, password: 'secret', toModify: false);

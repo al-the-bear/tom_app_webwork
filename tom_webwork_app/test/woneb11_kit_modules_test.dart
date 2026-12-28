@@ -20,7 +20,8 @@ import 'package:tom_forge_pdf_pdfjs/tom_forge_pdf_pdfjs.dart'
     show ForgePdfJsModule;
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_app/src/office_passwords.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart'
+    show WebworkOfficePasswordHost;
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 WebworkAppState _app() {
@@ -52,9 +53,9 @@ void main() {
     expect(office.storageOf, same(webworkKitStorageOf));
     // 07_woneb17: the office editor asks the application's KDBX documents
     // for the passwords of their protected files and remembers them there.
-    final passwords = office.passwords! as WebworkDesktopOfficePasswords;
+    final passwords = office.passwords! as WebworkOfficePasswordHost;
     expect(passwords, isA<TomOfficePasswordKeeper>());
-    expect(passwords.store.app, same(app));
+    expect(passwords.app(), same(app));
   });
 
   test('WONEB11-R2: the storage hook answers from the mount holding the file '

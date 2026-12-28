@@ -6646,9 +6646,6 @@
       "layoutRenderFailedMessage": {
         "text": "Flutter layout — not rendered: ${reason}"
       },
-      "layoutSourceOnlyMessage": {
-        "text": "Flutter layout — source only; the live preview is not available on the web"
-      },
       "emptyValueText": {
         "label": "(empty)"
       }

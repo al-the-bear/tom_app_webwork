@@ -48,7 +48,6 @@ import 'package:tom_llm/io.dart';
 import 'src/diagnostics_log.dart';
 import 'src/launch_arguments.dart';
 import 'src/local_file_actions.dart';
-import 'src/office_passwords.dart';
 import 'src/texts.dart';
 
 import 'package:tom_webwork_scripts/d4rt.dart';
@@ -1151,7 +1150,7 @@ List<ForgeKitModule> webworkDesktopKitModules(WebworkAppState app) => [
     () => ForgeOfficeLokModule(
       openExternal: webworkDesktopOpenUri,
       storageOf: webworkKitStorageOf,
-      passwords: WebworkDesktopOfficePasswords(WebworkOfficePasswordStore(app)),
+      passwords: WebworkOfficePasswordHost(() => app),
     ),
   ),
   webworkInPackageScope(

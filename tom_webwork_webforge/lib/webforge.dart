@@ -99,6 +99,14 @@ List<ForgeSuiteExtension> webforgeExtensions({
       ),
     ],
     fileEditorAlternatives: (_) => [webforgeTomSpecsEditor()],
+    // 07_woneb22: the Webwork session's office password host, so Forge's
+    // office editor opens a KDBX document's protected file with its
+    // remembered password and offers to remember one.
+    officePasswords: (suite) => [
+      for (final module
+          in suite.extensionModules.whereType<WebworkForgeModule>())
+        module.officePasswords,
+    ],
   ),
 ];
 
