@@ -35,16 +35,23 @@ question read-only from outside.
 
 ## The sweep, when it goes red
 
-1. `dart pub upgrade` (or `flutter pub upgrade`) in the named package, **and in
-   every nested package under it** — `tom_webwork_scripts/script_api` carries
-   its own lock.
+A red guard is a repair, not a todo (root guideline `checks_and_scripts.md`
+§ 3); its failure ends with the line to run:
+`repair: buildkit :locks --upgrade --path <repository>; do not file a todo`.
+
+1. Run that command. It moves only the stale `tom_*` resolutions
+   (`pub upgrade --unlock-transitive`), in the named package **and in every
+   nested package under it** — `tom_webwork_scripts/script_api` carries its own
+   lock — and prints `LOCK` lines for the tracked locks it changed, which are
+   committed with the turn after `dart analyze`.
 2. Run that package's suite. An upgrade is a behaviour change; the first green
    run is the evidence, not the upgrade.
 3. Raise the floor in `pubspec.yaml` to the version the suite ran against, so a
    fresh clone resolves what was tested rather than what was once current.
-4. If the upgrade did **not** move a version, stop: a constraint somewhere in
-   the graph holds it, or the sibling working tree has unpublished work. Fix
-   the constraint or publish — never re-resolve around it.
+4. If the upgrade did **not** move a version, it is HELD, a decision: a
+   constraint somewhere in the graph holds it (raise it, or add a held-back
+   entry naming the todo that lifts it), or the sibling working tree has
+   unpublished work (publish it) — never re-resolve around it.
 
 ## Exceptions
 
