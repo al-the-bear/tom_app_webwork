@@ -4046,6 +4046,12 @@
         "openButton": {},
         "openWithButton": {},
         "openWithDialog": {}
+      },
+      "kitEditorClosing": {
+        "unsavedDialog": {},
+        "cancelButton": {},
+        "dontSaveButton": {},
+        "saveButton": {}
       }
     },
     "tom_forge_quest_view": {

@@ -15772,6 +15772,23 @@
       "openWithDialog": {
         "title": "Open with"
       }
+    },
+    "kitEditorClosing": {
+      "unsavedDialog": {
+        "title": "Unsaved changes"
+      },
+      "questionText": {
+        "label": "Save the changes to \"${name}\" before closing it?"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "dontSaveButton": {
+        "label": "Don't save"
+      },
+      "saveButton": {
+        "label": "Save"
+      }
     }
   },
   "tom_webwork_forge": {

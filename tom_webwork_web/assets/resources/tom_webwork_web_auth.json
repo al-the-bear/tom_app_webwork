@@ -2603,6 +2603,12 @@
         "openButton": {},
         "openWithButton": {},
         "openWithDialog": {}
+      },
+      "kitEditorClosing": {
+        "unsavedDialog": {},
+        "cancelButton": {},
+        "dontSaveButton": {},
+        "saveButton": {}
       }
     }
   }

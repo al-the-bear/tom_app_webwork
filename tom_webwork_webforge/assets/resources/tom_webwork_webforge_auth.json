@@ -6398,6 +6398,12 @@
         "openButton": {},
         "openWithButton": {},
         "openWithDialog": {}
+      },
+      "kitEditorClosing": {
+        "unsavedDialog": {},
+        "cancelButton": {},
+        "dontSaveButton": {},
+        "saveButton": {}
       }
     },
     "tom_webwork_forge": {
