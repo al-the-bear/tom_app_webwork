@@ -29,6 +29,7 @@ meaning. The shell is shared; the root is not.
 | Annotations (D11) | issues, YAML sidecar, KDBX sidecar | **issues, KDBX sidecar** |
 | AI (D13) | VS Code server / Node child | **absent** |
 | Content views | text, todo, kanban, spreadsheet, calendar | **the same five** |
+| Office and PDF file sections (D1 §7.13) | PDFium (default) and pdf.js; LibreOfficeKit | **pdf.js; ZetaOffice in an iframe, only in a build with `WEBWORK_ZETAOFFICE` until allotropia agreed to the CDN use (legal L-2); otherwise *Save as*, the download** |
 
 ## KDBX in the browser
 
@@ -249,6 +250,53 @@ upgrade the test fails and names the `cp` command that copies it again.
 `test/web_build_test.dart` checks the built page carries it, and
 `test/browser/webtzdb1_reader_zone_test.dart` that startup sets the zone in
 Chrome and a time formats in it.
+
+## Office and PDF file sections
+
+A document's PDF or office file (a file section) opens in Forge's own
+editors, registered with the kit by `webworkWebKitModules`
+(`lib/src/kit_modules.dart`), each constructed under its package's name, with
+the storage hook `webworkWebKitStorageOf` (the file section's own file system,
+never a local path):
+
+- **PDFs** in Forge's pdf.js editor (`tom_forge_pdf_pdfjs`): pdf.js from the
+  application's own assets, the document a blob URL of its bytes, the
+  `components` mode (the generic viewer's pages cannot be served from static
+  assets). A save writes the section — one undo step — and the document's
+  Save takes it to its tier.
+- **Office files** in Forge's ZetaOffice editor
+  (`tom_forge_office_zetaoffice`): ZetaOffice in an iframe of the page,
+  loaded by the browser from allotropia's CDN after the user agrees, with
+  the file's download as the fallback when it fails in use; the saved file
+  comes back by message and is written like an edit. It needs the page to be
+  cross-origin isolated: the web server sends
+  `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: require-corp` (or `credentialless`) with
+  every response (`flutter run --cross-origin-isolation`). The CDN's use by
+  a third-party application is to be agreed with allotropia first (legal
+  L-2, tom_forge `zetacdn1_allo-agree-cdn-use-with-allotropia`): until then
+  a build offers ZetaOffice only with `--dart-define=WEBWORK_ZETAOFFICE=true`,
+  and a release keeps *Save as*, the download.
+
+`web/index.html` loads the webview's browser part, in whose iframes both run.
+A link in a PDF opens in a new tab.
+
+The browser test runs both in Chrome
+(`integration_test/woneb16_file_sections_web_test.dart`: a PDF file section
+opens, takes a highlight and is saved into its section; an office file
+section opens in ZetaOffice and is saved, or offers the download where
+ZetaOffice fails). It needs a chromedriver of the installed Chrome's version
+listening on port 4444 (`npx @puppeteer/browsers install
+chromedriver@<version>` into the root's `ztmp/`, started by hand) and the
+network for ZetaOffice:
+
+```bash
+flutter drive --driver=test_driver/integration_test.dart \
+  --target=integration_test/woneb16_file_sections_web_test.dart \
+  -d web-server --browser-name=chrome --headless \
+  --web-header=Cross-Origin-Opener-Policy=same-origin \
+  --web-header=Cross-Origin-Embedder-Policy=credentialless
+```
 
 ## Building
 

@@ -15,6 +15,7 @@ import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_storage/web.dart';
 import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_forge_kit/tom_forge_kit.dart' show ForgeKitModule;
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 // The KDBX container format (D1 §6), which runs in a browser since
@@ -29,6 +30,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'generated/summary_scopes.g.dart';
 import 'src/annotation_stores.dart';
+import 'src/kit_modules.dart';
 import 'src/texts.dart';
 
 import 'package:tom_webwork_views/tom_webwork_views.dart';
@@ -78,6 +80,9 @@ Future<void> main() async {
       // Notification API while a Webwork tab is open and the user allows it
       // (asked from the Notifications section's button).
       systemNotifier: WebworkLocalSystemNotifier(),
+      // 07_woneb16: PDF file sections in pdf.js, office ones in ZetaOffice
+      // where this build offers it.
+      kitModules: webworkWebKitModules,
     ),
   );
 }
@@ -173,11 +178,17 @@ class WebworkWebApp extends StatefulWidget {
     this.settingsMedium,
     this.localCopiesMedium,
     this.systemNotifier,
+    this.kitModules,
   });
 
   /// The browser's notifications the reminders and appointments ring
   /// through (D4 §2.10); none: the Notifications section alone.
   final WebworkSystemNotifier? systemNotifier;
+
+  /// The kit modules the Documents area's editors come from (07_woneb16):
+  /// [webworkWebKitModules] (the PDF and office editors); none: a file
+  /// section offers *Open externally* and *Save as* only.
+  final List<ForgeKitModule> Function()? kitModules;
 
   @override
   State<WebworkWebApp> createState() => _WebworkWebAppState();
@@ -433,8 +444,14 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     if (widget.systemNotifier case final notifier?) {
       unawaited(_app.bindSystemNotifier(notifier));
     }
-    // D4 §2.2: the kit the Documents area's editors are drawn with.
-    _app.kitApi = webworkKitApi(_app);
+    // D4 §2.2: the kit the Documents area's editors are drawn with, and
+    // the modules whose editors a file section opens in (07_woneb16).
+    final kit = webworkKitApi(_app);
+    for (final module
+        in widget.kitModules?.call() ?? const <ForgeKitModule>[]) {
+      kit.registerModule(module);
+    }
+    _app.kitApi = kit;
     // D2 §2.5: a file dragged in from the operating system becomes an item.
     _app.fileDrop = webworkFileDrop;
     _app.actions = WebworkRepositoryActions(

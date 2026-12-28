@@ -1,8 +1,9 @@
 /// webwork 07_woneb11 (`legal_questions.md` § 5), after Forge's
 /// `qim_none1_vendored_components_test.dart`: the native and web components
-/// that reach a user of the desktop root without being a Dart package — the
-/// `third_party/` folders of the Tom packages it links (PDFium's headers,
-/// pdf.js) and the licence files of their assets — are each listed in
+/// that reach a user of the desktop or the browser root without being a Dart
+/// package — the `third_party/` folders of the Tom packages they link
+/// (PDFium's headers, pdf.js) and the licence files of their assets (zetajs in
+/// the browser build, 07_woneb16) — are each listed in
 /// `app_webwork/THIRD_PARTY.md` and licensed within the admitted families.
 ///
 /// The Dart audit reads one `LICENSE` per package, so a vendored copy inside
@@ -351,22 +352,31 @@ void main() {
 
   test('WONEB11-V5: every vendored component of the linked Tom packages has a '
       'THIRD_PARTY row and an admitted licence', () {
-    final packages = tomResolvedPackages('tom_webwork_app');
-    final linked = tomLinkedPackages('tom_webwork_app', packages);
+    // The desktop root's and the browser root's linked packages: each
+    // vendored component once.
+    final linked = <String, TomLinkedPackage>{
+      for (final root in const ['tom_webwork_app', 'tom_webwork_web'])
+        for (final package in tomLinkedPackages(
+          root,
+          tomResolvedPackages(root),
+        ))
+          package.name: package,
+    };
     final components = [
-      for (final package in linked)
+      for (final package in linked.values)
         if (!package.sdk && package.name.startsWith('tom_'))
           ..._componentsOf(package.name, package.root),
     ];
     final ids = components.map((c) => '${c.package}/${c.folder}').toSet();
     // Anti-vacuity: the PDF editors' PDFium headers and pdf.js are reached,
-    // with the licence files of pdf.js's data (no ZetaOffice on the desktop,
-    // WF-1).
+    // with the licence files of pdf.js's data, and the browser build's
+    // zetajs (no ZetaOffice on the desktop, WF-1).
     expect(
       ids,
       containsAll([
         'tom_pdf_pdfium/third_party/pdfium',
         'tom_pdf_pdfjs/third_party/pdfjs',
+        'tom_office_zetaoffice/assets/zetaoffice',
       ]),
     );
     final pdfjs = components.firstWhere((c) => c.folder == 'third_party/pdfjs');

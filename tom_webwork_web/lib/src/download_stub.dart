@@ -24,3 +24,5 @@ String? downloadBytesImpl({
 
 bool openBytesInTabImpl({required Uint8List bytes, required String mimeType}) =>
     false;
+
+bool openUrlInTabImpl(Uri url) => false;

@@ -59,3 +59,6 @@ bool openBytesInTabImpl({required Uint8List bytes, required String mimeType}) {
   Timer(const Duration(minutes: 1), () => web.URL.revokeObjectURL(url));
   return opened != null;
 }
+
+bool openUrlInTabImpl(Uri url) =>
+    web.window.open(url.toString(), '_blank') != null;

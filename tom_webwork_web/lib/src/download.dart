@@ -43,3 +43,7 @@ String? downloadBytes({
 /// the tab was opened.
 bool openBytesInTab({required Uint8List bytes, required String mimeType}) =>
     openBytesInTabImpl(bytes: bytes, mimeType: mimeType);
+
+/// Opens [url] (a link of a document, an http or https address) in a new
+/// tab; false when the browser opened none (a blocked pop-up).
+bool openUrlInTab(Uri url) => openUrlInTabImpl(url);

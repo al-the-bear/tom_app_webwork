@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- Office and PDF file sections in the browser (webwork 07_woneb16; OR-13 (c), FQ-4 (b)): `webworkWebKitModules` registers Forge's pdf.js editor and, in a build with `WEBWORK_ZETAOFFICE` (until the CDN use is agreed with allotropia, legal L-2), its ZetaOffice editor; `webworkWebKitStorageOf`; `WebworkWebApp.kitModules`; links in a PDF open in a new tab (`openUrlInTab`). `web/index.html` loads the webview's browser part. The texts of the adapters and their components are mounted. The browser test `integration_test/woneb16_file_sections_web_test.dart` (flutter drive in Chrome) and the wiring test `test/woneb16_web_kit_modules_test.dart`.
 - The Contacts area (webwork 07_woneb10, D41 §7): the root mounts `tom_contacts_ui`'s texts; a `.vcf` import takes pasted text (the browser root has no file dialog), an export downloads.
 - The sign-in is the Account area's, no longer the status line's (webwork 06_woneb10, D4 §2.1); the root mounts `tom_configuration_ui`'s texts and binds `persistNotificationSettings`.
 - No AI tab and no AI command: the browser root has no AI transport (webwork 06_woneb9, WONEB9-W1).

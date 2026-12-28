@@ -30,7 +30,19 @@ const _tomCore =
 
 /// The packages the application shows that have no resource file yet, with
 /// the todo that gives each one (webwork quest), or why it has none.
+const _webview =
+    'the webview fork the PDF and office editors run their iframes in '
+    '(07_woneb16), no Tom texts';
+
 const _notYetMounted = <String, String>{
+  'flutter_inappwebview': _webview,
+  'flutter_inappwebview_android': _webview,
+  'flutter_inappwebview_ios': _webview,
+  'flutter_inappwebview_linux': _webview,
+  'flutter_inappwebview_macos': _webview,
+  'flutter_inappwebview_platform_interface': _webview,
+  'flutter_inappwebview_web': _webview,
+  'flutter_inappwebview_windows': _webview,
   'tom_dart_analysis':
       'no texts of its own: the script editor it scopes is tom_dart_editor\'s '
       '(05d_woneb10 checked)',

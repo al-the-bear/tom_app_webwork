@@ -35,7 +35,7 @@ packages:
     source: git
     version: "6.2.0"
   archive:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: archive
       sha256: "391f231752160a87b9952569cbc03a4001a7bd8782fa9429ea6c4bde077af9b9"
@@ -399,6 +399,75 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_driver:
+    dependency: transitive
+    description: flutter
+    source: sdk
+    version: "0.0.0"
+  flutter_inappwebview:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview"
+      relative: true
+    source: path
+    version: "6.2.0-beta.3"
+  flutter_inappwebview_android:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_android"
+      relative: true
+    source: path
+    version: "1.2.0-beta.3"
+  flutter_inappwebview_internal_annotations:
+    dependency: transitive
+    description:
+      name: flutter_inappwebview_internal_annotations
+      sha256: e30fba942e3debea7b7e6cdd4f0f59ce89dd403a9865193e3221293b6d1544c6
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.3.0"
+  flutter_inappwebview_ios:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_ios"
+      relative: true
+    source: path
+    version: "1.2.0-beta.3"
+  flutter_inappwebview_linux:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_linux"
+      relative: true
+    source: path
+    version: "0.1.0-beta.1"
+  flutter_inappwebview_macos:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_macos"
+      relative: true
+    source: path
+    version: "1.2.0-beta.3"
+  flutter_inappwebview_platform_interface:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_platform_interface"
+      relative: true
+    source: path
+    version: "1.4.0-beta.3"
+  flutter_inappwebview_web:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_web"
+      relative: true
+    source: path
+    version: "1.2.0-beta.3"
+  flutter_inappwebview_windows:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_windows"
+      relative: true
+    source: path
+    version: "0.7.0-beta.3"
   flutter_lints:
     dependency: "direct dev"
     description:
@@ -518,6 +587,11 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  fuchsia_remote_debug_protocol:
+    dependency: transitive
+    description: flutter
+    source: sdk
+    version: "0.0.0"
   functional_data:
     dependency: transitive
     description:
@@ -574,6 +648,11 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.15.1"
+  integration_test:
+    dependency: "direct dev"
+    description: flutter
+    source: sdk
+    version: "0.0.0"
   intl:
     dependency: transitive
     description:
@@ -936,6 +1015,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.5.4"
+  process:
+    dependency: transitive
+    description:
+      name: process
+      sha256: "4242ba3508d37e01808bdf71ad1d5bb93a8d671bf2e7450e6b1b353fb0808891"
+      url: "https://pub.dev"
+    source: hosted
+    version: "5.0.6"
   provider:
     dependency: transitive
     description:
@@ -1136,6 +1223,14 @@ packages:
       url: "https://github.com/al-the-bear/tom_super_native_extensions.git"
     source: git
     version: "0.10.0-dev.2"
+  sync_http:
+    dependency: transitive
+    description:
+      name: sync_http
+      sha256: c98e5af8b82c620279a77463f3559eddd61017cc1c6502b57b62a07fff84b221
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.2"
   system_info2:
     dependency: transitive
     description:
@@ -1399,7 +1494,7 @@ packages:
     source: path
     version: "0.4.0"
   tom_file_session:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../tom_ai/modules/tom_file_session"
       relative: true
@@ -1413,7 +1508,7 @@ packages:
     source: path
     version: "0.3.0"
   tom_file_system:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: tom_file_system
       sha256: "4f47d08d7a31bb972f9d83e2680f4025325272f5b28ae87aa6cc35a52c0398c3"
@@ -1444,12 +1539,26 @@ packages:
     source: path
     version: "3.3.0"
   tom_forge_kit:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../tom_ai/modules_forge/tom_forge_kit"
       relative: true
     source: path
     version: "0.2.0"
+  tom_forge_office_zetaoffice:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules_forge/tom_forge_office_zetaoffice"
+      relative: true
+    source: path
+    version: "0.3.0"
+  tom_forge_pdf_pdfjs:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules_forge/tom_forge_pdf_pdfjs"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_shared_ui:
     dependency: transitive
     description:
@@ -1511,6 +1620,41 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.2.1"
+  tom_office_editor:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_office_editor"
+      relative: true
+    source: path
+    version: "0.9.0"
+  tom_office_protocol:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_office_protocol"
+      relative: true
+    source: path
+    version: "0.8.0"
+  tom_office_zetaoffice:
+    dependency: "direct dev"
+    description:
+      path: "../../tom_ai/modules/tom_office_zetaoffice"
+      relative: true
+    source: path
+    version: "0.4.0"
+  tom_pdf_editor:
+    dependency: "direct dev"
+    description:
+      path: "../../tom_ai/modules/tom_pdf_editor"
+      relative: true
+    source: path
+    version: "0.3.0"
+  tom_pdf_pdfjs:
+    dependency: "direct dev"
+    description:
+      path: "../../tom_ai/modules/tom_pdf_pdfjs"
+      relative: true
+    source: path
+    version: "0.2.0"
   tom_query:
     dependency: transitive
     description:
@@ -1943,6 +2087,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.2"
+  webdriver:
+    dependency: transitive
+    description:
+      name: webdriver
+      sha256: "28b82ec894fed45dd71c23ba62d1af973ed97dd59a4f5790a4d38b0b13e5657e"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.2.0"
   win32:
     dependency: transitive
     description:
