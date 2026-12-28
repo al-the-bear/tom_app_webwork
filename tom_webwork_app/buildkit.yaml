@@ -50,7 +50,7 @@ dart-editor-bundler:
 #   the sweep 11_woneb0: tom_text_highlight, tom_webwork_calendars,
 #     tom_webwork_desktop,
 #     tom_webwork_file_drop, tom_webwork_passwords, tom_webwork_todos,
-#     tom_webwork_views, tom_webwork_workspace.
+#     tom_webwork_script_editor, tom_webwork_views, tom_webwork_workspace.
 #   Tom Core (global captions, no mount): tom_flutter_ui,
 #     tom_flutter_ui_forms.
 #   test support (the golden harness), named by the tests only, shows nothing
@@ -154,8 +154,8 @@ tom-resources:
     # scope (webworkInPackageScope, 05d_woneb19); Webwork offers no plugins.
     - scope: tom_md_editor
       package: tom_md_editor
-    # The script editor (tom_webwork_views, D33 §3), made in its package's
-    # scope (webworkInPackageScope, 05d_woneb20).
+    # The script editor (tom_webwork_script_editor, D33 §3), made in its
+    # package's scope (webworkInPackageScope, 05d_woneb20).
     - scope: tom_dart_editor
       package: tom_dart_editor
     # tom_file_editors' editors of the Workspace's file tabs and the

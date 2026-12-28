@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The `:mobile` stage (webwork 10_woneb1): the release builds of the
+  phone and tablet root `tom_webwork_mobile`, iOS (unsigned, on a macOS host)
+  and the Android APK, each checked for its output.
 - The woneqrc9 test (`test/woneqrc9_unreferenced_exports_test.dart`) is
   removed: it ran the unreferenced-export audit a second time beside the
   `:seams` stage's `buildkit :unreferenced`, whose exit code is the verdict

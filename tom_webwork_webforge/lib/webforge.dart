@@ -34,7 +34,7 @@ import 'package:tom_webwork_desktop/tom_webwork_desktop.dart'
 import 'package:tom_webwork_file_drop/tom_webwork_file_drop.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_webwork_script_editor/tom_webwork_script_editor.dart';
 
 /// The application's name: the window title and the shell's.
 const webforgeAppName = 'Webforge';

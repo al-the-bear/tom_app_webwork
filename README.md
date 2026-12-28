@@ -22,6 +22,7 @@ The applications and their tooling, here:
 | --- | --- | --- |
 | [`tom_webwork_app`](tom_webwork_app/) | The standalone **desktop** composition root — the shell over the local filesystem and GitHub | D3, D4 |
 | [`tom_webwork_web`](tom_webwork_web/) | The **browser** composition root — the same shell over GitHub and git on a server; a separate root rather than a flag, because every decision a root makes differs | D3 §5 |
+| [`tom_webwork_mobile`](tom_webwork_mobile/) | The **phone and tablet** composition root (iOS, Android) — the same shell over local storage in the app's documents folder, GitHub and git, with the settings key in the Keychain / Keystore; no AI, no Workspace browser, no script editor | D3 §5, D4 §1.1 |
 | [`tom_webwork_build`](tom_webwork_build/) | The **manually driven CI** — the stages that analyze, test, audit and build every package, strictly serially and keeping every log, started by a person with `ci.sh` (macOS, Linux) or `ci.ps1` / `ci.cmd` (Windows). Tooling: nothing shipped depends on it | conformance (how the gates are run) |
 | [`tom_webwork_webforge`](tom_webwork_webforge/) | **Webforge**, the desktop composition root — Tom Forge with all of its functionality and the Webwork full-screen application, switched by Forge's application switcher; desktop only, a project separate from `tom_webwork_app` | D37 §1.2 |
 
@@ -40,7 +41,8 @@ The libraries, in `tom_forge_modules`:
 | [`tom_webwork_scripts`](../tom_ai/modules_forge/tom_webwork_scripts/) | W4, the script DOM and the D35 agent document tools (interpreter-free default entry point), and behind `d4rt.dart` the D32 script host over the D4rt interpreter, the one package that may name an interpreter | D32, D33, D35 |
 | [`tom_webwork_ai`](../tom_ai/modules_forge/tom_webwork_ai/) | The AI wiring — `tom_core_agentic`'s `agent_sdk.dart` provider and standalone transport configured for Webwork | D13 |
 | [`tom_webwork_ui`](../tom_ai/modules_forge/tom_webwork_ui/) | The application shell — desktop/tablet and phone layouts, panes and tabs, sync status, merge view, print/export | D4, D5, D28 §8 |
-| [`tom_webwork_views`](../tom_ai/modules_forge/tom_webwork_views/) | The one content-view registration — the call both composition roots make to put the editors into the shell's registry | D4, D6 §1 |
+| [`tom_webwork_views`](../tom_ai/modules_forge/tom_webwork_views/) | The one content-view registration — the call every composition root makes to put the editors into the shell's registry | D4, D6 §1 |
+| [`tom_webwork_script_editor`](../tom_ai/modules_forge/tom_webwork_script_editor/) | D33 §3's analyzer-backed **script editor** over `tom_dart_editor`, which the desktop, web and Webforge roots supply to the shell; a package of its own so the content views carry no analyzer | D33 §3 |
 | [`tom_webwork_workspace`](../tom_ai/modules_forge/tom_webwork_workspace/) | The **Workspace browser** — registered local folders shown as a tree, filtered by ordered rules and presets, every file opened as a tab; the file-tree port with atomic, revision-checked writes; the file editors — todo files edited as the D8 list, board and an aggregate over the root, writing only the bytes a change touches; Markdown rendered, in source or split; any other text; `.env` files as a table whose values hide behind one switch; YAML as a tree beside its source, validated against the schema it names. Linked by the desktop root only | D36 |
 | [`tom_webwork_desktop`](../tom_ai/modules_forge/tom_webwork_desktop/) | The **desktop host capabilities** both desktop roots bind — the D3 §1 settings container and its bootstrap, the platform secret store, the D5 §8 print path and the D5 §7 two-flavor clipboard. Not a composition root: it supplies capabilities and decides no implementations | D3 §1, D5 §7/§8, D12 §5 |
 | [`tom_webwork_file_drop`](../tom_ai/modules_forge/tom_webwork_file_drop/) | The **drop target** for files dragged in from the operating system, over `super_drag_and_drop`: the standalone and browser roots set it as the shell's `fileDrop`, and a file dropped on a tab becomes a section of its MIME type | D2 §2.5 |
@@ -92,8 +94,8 @@ cross-cutting index live there and only its editor lives in the type package.
 The KDBX serializer sits behind its own library entry point, so a plaintext
 build links no KDBX code. Content editors reach the shell through a registry, so
 `tom_webwork_ui` depends on `tom_webwork_core` and nothing else. The
-composition happens in the two roots, `tom_webwork_app` and
-`tom_webwork_web`, which register the same editors through
+composition happens in the roots, `tom_webwork_app`, `tom_webwork_web` and
+`tom_webwork_mobile`, which register the same editors through
 `tom_webwork_views`.
 
 ## License

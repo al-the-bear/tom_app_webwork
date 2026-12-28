@@ -42,12 +42,13 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'generated/summary_scopes.g.dart';
 
 import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_webwork_script_editor/tom_webwork_script_editor.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_llm/io.dart';
 
 import 'src/diagnostics_log.dart';
 import 'src/launch_arguments.dart';
-import 'src/local_file_actions.dart';
+import 'src/file_actions.dart';
 import 'src/texts.dart';
 
 import 'package:tom_webwork_scripts/d4rt.dart';
@@ -768,7 +769,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // D8 §4: a local document's todos are offered its workspace's roles
     // and guideline choices.
     _app.todoAgentOffers = webworkDesktopTodoAgentOffers;
-    _app.actions = WebworkLocalFileActions(
+    _app.actions = webworkDesktopFileActions(
       _app,
       forgetting: (locations) => TomLocationForgetting(
         locations: locations,
@@ -920,7 +921,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // first frame. Until then the open flow offers nothing and registers
     // nothing, which is the truthful state.
     final actions = _app.actions;
-    if (actions is WebworkLocalFileActions) actions.locations = settings;
+    if (actions is WebworkFileActions) actions.locations = settings;
     // Through the controller rather than the scheduler, so the settings panel
     // rebuilds on the values it is showing — and by the *adopting* path, so
     // reading the container does not immediately commit it back.
@@ -983,7 +984,7 @@ class _WebworkAppState extends State<WebworkApp> {
       }
       if (!mounted) return;
       final actions = _app.actions;
-      if (actions is WebworkLocalFileActions) await actions.remember(locator);
+      if (actions is WebworkFileActions) await actions.remember(locator);
       _app.workspace.openDocument(open);
       _diagnostics.log(
         TomDiagnosticEvent(

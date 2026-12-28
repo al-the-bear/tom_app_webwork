@@ -1,0 +1,37 @@
+{
+  "tom_webwork_mobile": {
+    "sandbox": {
+      "openDialog": {},
+      "folderDialog": {},
+      "saveDialog": {},
+      "upIconButton": {},
+      "newFolderIconButton": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "newFolderField": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "createFolderButton": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "fileNameField": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "cancelButton": {},
+      "chooseFolderButton": {},
+      "saveButton": {
+        "tags": [
+          "edit"
+        ]
+      }
+    }
+  }
+}

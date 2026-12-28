@@ -39,6 +39,7 @@ void main() {
         'licences',
         'ui',
         'web',
+        'mobile',
         'desktop',
         'package',
         'shared',

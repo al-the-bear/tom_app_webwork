@@ -22,6 +22,7 @@ import 'package:tom_webwork_app/generated/summary_scopes.g.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_webwork_script_editor/tom_webwork_script_editor.dart';
 
 const _locator = '/docs/handbook.webwork';
 const _idRoot = '00000000-0000-4000-8000-0000000d1431';

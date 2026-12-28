@@ -100,8 +100,8 @@ dependencies:
     path: ../../tom_ai/modules_forge/tom_webwork_desktop
   # D33 §3's analyzer-backed script editor, opened at start-up over this
   # root's summary scope.
-  tom_webwork_views:
-    path: ../../tom_ai/modules_forge/tom_webwork_views
+  tom_webwork_script_editor:
+    path: ../../tom_ai/modules_forge/tom_webwork_script_editor
   # The generated summary-scope helper registers through it.
   # The analysis the editor takes (summary scopes, the summary-backed
   # analyzer and editor), a plugin of tom_dart_editor.

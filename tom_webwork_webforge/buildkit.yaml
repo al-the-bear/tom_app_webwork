@@ -248,8 +248,8 @@ tom-resources:
     # scope (webworkInPackageScope, 05d_woneb19).
     - scope: tom_md_editor
       package: tom_md_editor
-    # The script editor (tom_webwork_views, D33 §3), made in its package's
-    # scope (webworkInPackageScope, 05d_woneb20).
+    # The script editor (tom_webwork_script_editor, D33 §3), made in its
+    # package's scope (webworkInPackageScope, 05d_woneb20).
     - scope: tom_dart_editor
       package: tom_dart_editor
     # tom_file_editors' editors of the Workspace's file tabs and the

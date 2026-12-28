@@ -19,7 +19,7 @@
 /// quiescence, which a bundle write in flight does not disturb; a test that
 /// read the workspace at that moment read it too early.
 ///
-/// **Deadline.** `WebworkLocalFileActions` can spawn a child (the print
+/// **Deadline.** `WebworkFileActions` can spawn a child (the print
 /// opener), so this file states its own harness bound (seam TEST-DEADLINE),
 /// though no case here prints; [_finish] bounds a command at
 /// [_commandPolls] × 20 ms, well inside the harness bound.
@@ -35,7 +35,9 @@ import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_webwork_app/src/local_file_actions.dart';
+import 'package:tom_webwork_app/src/file_actions.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart'
+    show WebworkFileActions, WebworkNativeFilePickers;
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// A `github:` backend over a map, single-file containers only.
@@ -117,7 +119,7 @@ Directory _scratch() {
   )..createSync(recursive: true)).createTempSync('app-');
 }
 
-typedef _Rig = ({WebworkAppState app, WebworkLocalFileActions actions});
+typedef _Rig = ({WebworkAppState app, WebworkFileActions actions});
 
 Future<_Rig> _rig(
   WidgetTester tester,
@@ -138,7 +140,7 @@ Future<_Rig> _rig(
     keys: keys,
   );
   addTearDown(app.dispose);
-  final actions = WebworkLocalFileActions(
+  final actions = webworkDesktopFileActions(
     app,
     pickers: pickers,
     locations: locations,

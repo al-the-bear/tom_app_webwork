@@ -25,11 +25,6 @@ void main() {
           reason: _productName,
         ),
         AllowedLiteral(
-          file: 'lib/src/local_file_actions.dart',
-          text: 'Webwork',
-          reason: _productName,
-        ),
-        AllowedLiteral(
           file: 'lib/main.dart',
           text: 'Record the Webwork diagnostics log location',
           reason: _revisionMessage,

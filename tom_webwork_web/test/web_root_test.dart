@@ -32,7 +32,7 @@ import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_webwork_script_editor/tom_webwork_script_editor.dart';
 import 'package:tom_webwork_web/main.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 

@@ -110,6 +110,9 @@ dependencies:
   # The content editors, through the one registration both roots call.
   tom_webwork_views:
     path: ../../tom_ai/modules_forge/tom_webwork_views
+  # D33 §3's analyzer-backed script editor.
+  tom_webwork_script_editor:
+    path: ../../tom_ai/modules_forge/tom_webwork_script_editor
   # D33 §3's script editor. Its session lives in tom_webwork_views, shared with
   # the desktop root; this root names the package only because its generated
   # `SummaryScopes` helper registers this root's own bundles (asset keys are

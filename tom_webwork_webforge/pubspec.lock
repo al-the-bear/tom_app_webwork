@@ -2548,6 +2548,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_webwork_script_editor:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules_forge/tom_webwork_script_editor"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_webwork_scripts:
     dependency: transitive
     description:
@@ -2591,7 +2598,7 @@ packages:
     source: path
     version: "0.1.0"
   tom_webwork_views:
-    dependency: "direct main"
+    dependency: transitive
     description:
       path: "../../tom_ai/modules_forge/tom_webwork_views"
       relative: true

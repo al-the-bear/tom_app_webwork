@@ -34,6 +34,7 @@ import 'src/kit_modules.dart';
 import 'src/texts.dart';
 
 import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_webwork_script_editor/tom_webwork_script_editor.dart';
 
 import 'src/repository_actions.dart';
 import 'src/unload_guard.dart';

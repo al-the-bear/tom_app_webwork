@@ -17,7 +17,9 @@ import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_app/src/local_file_actions.dart';
+import 'package:tom_webwork_app/src/file_actions.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart'
+    show WebworkNativeFilePickers;
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -214,7 +216,7 @@ void main() {
       reason: 'so the settings section offers Choose on the desktop',
     );
 
-    final actions = WebworkLocalFileActions(
+    final actions = webworkDesktopFileActions(
       app,
       pickers: const _Pickers('/opt/homebrew/bin/node'),
     );

@@ -4,7 +4,7 @@
 /// D33 §3.2's regeneration obligation, held by a test because this project runs
 /// no CI: the committed bundles must equal a fresh bundler build (the bundler
 /// is deterministic, so any difference is real). And the generated helper must
-/// register the scope id and implicit imports `tom_webwork_views` assumes —
+/// register the scope id and implicit imports `tom_webwork_script_editor` assumes —
 /// the session maps an analyzer line back to the author's line through those
 /// imports, so a disagreement puts every diagnostic on the wrong line.
 // TEST-DEADLINE: the bundler may take webworkScriptSummaryBuildBound (8 min).
@@ -15,7 +15,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_testkit/script_editor_summaries.dart';
-import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_webwork_script_editor/tom_webwork_script_editor.dart';
 
 void main() {
   test('WONEPRPD143-B1: the committed summary bundles are what the bundler '

@@ -5,7 +5,7 @@
 /// neither. D3 §5 gives web the **remote tiers only**, so "pick a document"
 /// here means naming a repository and a path in it — which is why this is a
 /// separate composition root rather than a flag on the desktop one.
-/// Everything distinctive about `WebworkLocalFileActions` is the filesystem.
+/// Everything distinctive about `WebworkFileActions` is the filesystem.
 ///
 /// Like its desktop counterpart this class performs no IO of its own: it picks
 /// locators, runs the dialogs, and hands the work to the lifecycle controller,

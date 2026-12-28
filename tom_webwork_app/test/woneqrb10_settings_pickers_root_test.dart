@@ -12,7 +12,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_app/src/local_file_actions.dart';
+import 'package:tom_webwork_app/src/file_actions.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart'
+    show WebworkNativeFilePickers;
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 Directory _scratch() {
@@ -96,7 +98,7 @@ void main() {
 
     // The place picker: the tier sheet, then the platform directory dialog.
     final registry = TomInMemoryLocationRegistry();
-    final actions = WebworkLocalFileActions(
+    final actions = webworkDesktopFileActions(
       app,
       pickers: const _Pickers(),
       locations: registry,

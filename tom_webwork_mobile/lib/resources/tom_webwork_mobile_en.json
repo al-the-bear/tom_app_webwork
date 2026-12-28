@@ -1,0 +1,59 @@
+{
+  "tom_webwork_mobile": {
+    "files": {
+      "newDocumentTitleText": {
+        "label": "New document"
+      },
+      "saveAsTitleText": {
+        "label": "Save as"
+      },
+      "wrongKindMessage": {
+        "text": "\"${name}\" is not a ${kinds} file."
+      },
+      "openExternallyMessage": {
+        "text": "Opening a file in another app is not offered on this device yet; use Save as to put it in Webwork's folder, where the Files app reaches it."
+      }
+    },
+    "sandbox": {
+      "openDialog": {
+        "title": "Open a document"
+      },
+      "folderDialog": {
+        "title": "Choose a folder"
+      },
+      "saveDialog": {
+        "title": "Save in Webwork's folder"
+      },
+      "upIconButton": {
+        "tooltip": "Up one folder"
+      },
+      "rootFolderText": {
+        "label": "Webwork"
+      },
+      "newFolderIconButton": {
+        "tooltip": "New folder"
+      },
+      "newFolderField": {
+        "label": "Folder name"
+      },
+      "createFolderButton": {
+        "label": "Create"
+      },
+      "emptyFolderText": {
+        "label": "This folder is empty."
+      },
+      "fileNameField": {
+        "label": "File name"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "chooseFolderButton": {
+        "label": "Choose this folder"
+      },
+      "saveButton": {
+        "label": "Save"
+      }
+    }
+  }
+}

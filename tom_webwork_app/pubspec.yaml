@@ -90,6 +90,9 @@ dependencies:
   # The one content-view registration, shared with the browser root.
   tom_webwork_views:
     path: ../../tom_ai/modules_forge/tom_webwork_views
+  # D33 §3's analyzer-backed script editor.
+  tom_webwork_script_editor:
+    path: ../../tom_ai/modules_forge/tom_webwork_script_editor
   # D36: the Workspace browser. This root has a local file system, so it is
   # the one that registers the area (D36 §12).
   tom_webwork_workspace:

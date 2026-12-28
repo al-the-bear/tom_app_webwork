@@ -1,0 +1,90 @@
+name: tom_webwork_mobile
+description: >-
+  Webwork for phones and tablets (iOS and Android): the tom_webwork_ui shell —
+  the phone layout below 600 lp, the tablet shell above — over local storage
+  in the app's own folder, GitHub and git, KDBX documents with the settings
+  key in the platform keystore, and the content-view registry. No AI
+  transports, no Workspace browser. License: BSD-3-Clause.
+publish_to: none
+version: 0.1.0+1
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  cupertino_icons: ^1.0.8
+  path_provider: ^2.1.5
+  http: ^1.6.0
+  file_selector: ^1.0.3
+  path: ^1.9.0
+  tom_flutter_ui: ^2.0.0
+  tom_basics: ">=3.3.0"
+  tom_core_kernel_base: ^1.5.1
+  tom_core_storage: ^0.1.8
+  tom_core_sync: ^0.1.0
+  tom_kdbx_store: ^0.2.6
+  tom_file_system: ^0.2.1
+  # The D35 audit trail (no agent runs on a phone, but scripts and their
+  # permissions are audited as on the desktop).
+  tom_core_agentic: ^5.0.0
+  # The shell, the host capabilities it shares with the desktop roots (the
+  # settings container and its key in the platform keystore, the storage
+  # tiers and the cache, the collaboration stores, the file actions) and
+  # the content views.
+  tom_webwork_core:
+    path: ../../tom_ai/modules_forge/tom_webwork_core
+  tom_webwork_ui:
+    path: ../../tom_ai/modules_forge/tom_webwork_ui
+  tom_webwork_desktop:
+    path: ../../tom_ai/modules_forge/tom_webwork_desktop
+  tom_webwork_views:
+    path: ../../tom_ai/modules_forge/tom_webwork_views
+  tom_webwork_scripts:
+    path: ../../tom_ai/modules_forge/tom_webwork_scripts
+  tom_forge_kit:
+    path: ../../tom_ai/modules_forge/tom_forge_kit
+  tom_credentials_ui:
+    path: ../../tom_ai/modules/tom_credentials_ui
+  tom_host_ui:
+    path: ../../tom_ai/modules/tom_host_ui
+  tom_storage_ui:
+    path: ../../tom_ai/modules/tom_storage_ui
+  tom_ui_support:
+    path: ../../tom_ai/modules/tom_ui_support
+  # Mounted in tom-resources (buildkit.yaml) under their package names, where
+  # the content views construct them.
+  tom_board_ui:
+    path: ../../tom_ai/modules/tom_board_ui
+  tom_todo_ui:
+    path: ../../tom_ai/modules/tom_todo_ui
+  tom_calendar_ui:
+    path: ../../tom_ai/modules/tom_calendar_ui
+  tom_contacts_ui:
+    path: ../../tom_ai/modules/tom_contacts_ui
+  tom_rich_text_editor:
+    path: ../../tom_ai/modules/tom_rich_text_editor
+  tom_webwork_export:
+    path: ../../tom_ai/modules_forge/tom_webwork_export
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # Webwork's shared text and authorization coverage and resource mounts.
+  tom_webwork_testkit:
+    path: ../../tom_ai/modules_forge/tom_webwork_testkit
+  tom_resource_testing: ^0.8.2
+  tom_test_support: ^0.10.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    # The assembled texts and authorization file (buildkit :tom-resources).
+    - assets/resources/

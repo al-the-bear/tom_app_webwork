@@ -9,7 +9,7 @@ the desktop root's choices.
 It is a **separate root rather than a flag** on `tom_webwork_app` because the
 backend set is a composition-root decision and web's has no local tier.
 Everything distinctive about the desktop root is the local filesystem and the
-platform keychain — `WebworkLocalFileActions` picks filesystem paths with a
+platform keychain — `WebworkFileActions` picks filesystem paths with a
 native picker, `WebworkAppSettings.local` sits in the platform app-support
 directory under a key minted into the keychain — and neither has a web
 meaning. The shell is shared; the root is not.

@@ -36,7 +36,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 // `package:tom_webwork_app/src/…` — the same library, addressed from where
 // the reader is standing.
 import 'package:tom_webwork_views/tom_webwork_views.dart';
-import 'package:tom_webwork_app/src/local_file_actions.dart';
+import 'package:tom_webwork_app/src/file_actions.dart';
 
 WebworkAppState buildDesktopRoot() {
   // 0. Where D3 §7.1 findings go. Bounded and in-memory, which is what core
@@ -140,7 +140,7 @@ WebworkAppState buildDesktopRoot() {
   );
 
   // 4. Which lifecycle commands the chrome runs (open/save locators).
-  app.actions = WebworkLocalFileActions(app);
+  app.actions = webworkDesktopFileActions(app);
   // 5. Which content-type editors exist. Registering them *here* is what keeps
   //    `tom_webwork_ui`'s imports off `appflowy_editor` / `pluto_grid` /
   //    `table_calendar`.

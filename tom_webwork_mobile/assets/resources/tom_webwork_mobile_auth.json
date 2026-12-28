@@ -1,0 +1,3192 @@
+{
+  "catalogue": {
+    "tom_webwork_mobile": {
+      "sandbox": {
+        "openDialog": {},
+        "folderDialog": {},
+        "saveDialog": {},
+        "upIconButton": {},
+        "newFolderIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "newFolderField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "createFolderButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "fileNameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cancelButton": {},
+        "chooseFolderButton": {},
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    },
+    "tom_board_ui": {
+      "common": {
+        "cancelButton": {}
+      },
+      "board": {
+        "addColumnButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "column": {
+        "tags": [
+          "edit"
+        ],
+        "optionsSelect": {},
+        "renameMenuItem": {},
+        "pinMenuItem": {},
+        "conditionMenuItem": {},
+        "toConditionMenuItem": {},
+        "toManualMenuItem": {},
+        "deleteMenuItem": {},
+        "sourceOrderMenuItem": {},
+        "sortMenuItem": {}
+      },
+      "card": {
+        "moveMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "moveCard": {
+        "moveDialog": {},
+        "columnOption": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "hereOption": {}
+      },
+      "columnName": {
+        "tags": [
+          "edit"
+        ],
+        "newColumnDialog": {},
+        "renameColumnDialog": {},
+        "nameField": {},
+        "okButton": {}
+      },
+      "deleteColumn": {
+        "deleteDialog": {},
+        "deleteButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "convertColumn": {
+        "tags": [
+          "edit"
+        ],
+        "toManualDialog": {},
+        "toConditionDialog": {},
+        "convertButton": {}
+      },
+      "condition": {
+        "tags": [
+          "edit"
+        ],
+        "conditionDialog": {},
+        "valueChip": {},
+        "valueField": {},
+        "anyDateChip": {},
+        "dateChip": {},
+        "windowChip": {},
+        "saveButton": {}
+      },
+      "pin": {
+        "pinDialog": {},
+        "filterSearchField": {},
+        "recordTile": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    },
+    "tom_todo_ui": {
+      "common": {
+        "cancelButton": {},
+        "hideDoneChip": {}
+      },
+      "row": {
+        "selectIconButton": {},
+        "deselectIconButton": {},
+        "doneCheckbox": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "titleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "optionsSelect": {},
+        "detailsMenuItem": {},
+        "promoteMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cutMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "copyMenuItem": {
+          "tags": [
+            "export"
+          ]
+        },
+        "archiveMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteMenuItem": {
+          "tags": [
+            "destructive",
+            "edit"
+          ]
+        }
+      },
+      "checklist": {
+        "todoListView": {},
+        "showDoneButton": {},
+        "hideDoneButton": {},
+        "addIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteDialog": {},
+        "deleteButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "transfers": {
+        "selectIconButton": {},
+        "stopSelectingIconButton": {},
+        "cutIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "copyIconButton": {
+          "tags": [
+            "export"
+          ]
+        },
+        "pasteIconButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "details": {
+        "titleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "statusSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "prioritySelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "dueChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "estimateField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "userActionSwitch": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "tagField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "descriptionField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addDependencySelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addBlockerSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "blockedUntilField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addDecisionButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "decision": {
+          "summaryField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "removeIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "questionField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "answerField": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "notesField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "scopeTile": {},
+        "scope": {
+          "projectsField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "moduleField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "areaField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "pathField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "filesField": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "referencesTile": {},
+        "reference": {
+          "pathField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "removeIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "urlField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "descriptionField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "typeField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "linesField": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "addReferenceButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "closeButton": {},
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "todoFile": {
+        "invalidDialog": {},
+        "saveAnywayButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "viewSelect": {},
+        "addTodoButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "header": {
+          "questField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "authorField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "createdField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "updatedField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "scopeButton": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "filterSearchField": {},
+        "statusFilterSelect": {},
+        "archiveDialog": {},
+        "archiveButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteDialog": {},
+        "deleteButton": {
+          "tags": [
+            "destructive",
+            "edit"
+          ]
+        },
+        "scopeDialog": {},
+        "scope": {
+          "projectsField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "moduleField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "areaField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "filesField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "referencesField": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "applyButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addDialog": {},
+        "add": {
+          "baseField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "titleField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "descriptionField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "addButton": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "pointer": {
+          "openIconButton": {}
+        }
+      },
+      "aggregate": {
+        "statusSelect": {},
+        "prioritySelect": {},
+        "questSelect": {},
+        "fileSelect": {},
+        "tagSearchField": {},
+        "blockedChip": {},
+        "decisionNeededChip": {},
+        "rescanIconButton": {}
+      },
+      "agent": {
+        "agentSection": {},
+        "roleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "offeredRoleSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "modeSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeAspectIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "choiceField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "offeredChoiceSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "aspectField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "offeredAspectSelect": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "generic": {
+        "itemEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addTypeButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeTypeIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addExtensionButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addPersonButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cancelButton": {},
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "reminders": {
+        "snoozeDialog": {},
+        "snoozeFiveMinutesButton": {},
+        "snoozeOneHourButton": {},
+        "snoozeTomorrowButton": {},
+        "snoozeTimeButton": {},
+        "openSubtasksDialog": {},
+        "leaveSubtasksButton": {},
+        "completeSubtasksButton": {},
+        "dismissButton": {},
+        "completeButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "snoozeButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "reminderRow": {
+        "doneCheckbox": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "flagTooltip": {},
+        "repeatTooltip": {}
+      },
+      "smartList": {
+        "duplicateIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "filterChip": {},
+        "addFilterSelect": {},
+        "clearFiltersButton": {}
+      },
+      "reminderDetails": {
+        "titleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "dueChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "timeChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "prioritySelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "flagSwitch": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeReminderIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addReminderButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "repeatSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "remindSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "subtaskCheckbox": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeSubtaskIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "subtaskField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "descriptionField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeLinkIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "linkField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "closeButton": {},
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "journal": {
+        "newEntryIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "quickTitleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "quickTextField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addEntryButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "showMoreButton": {},
+        "openDocumentButton": {},
+        "removeButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "openAsTodoButton": {},
+        "openInTodoViewButton": {},
+        "entryOptionsSelect": {},
+        "moveToTodoMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "editAsTodoMenuItem": {},
+        "removeMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "journalEntry": {
+        "titleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "dateChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "textField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "closeButton": {},
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "personPicker": {
+        "pickDialog": {},
+        "searchField": {},
+        "toChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "ccChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "bccChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "fromChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cancelButton": {}
+      }
+    },
+    "tom_calendar_ui": {
+      "calendar": {
+        "calendarView": {},
+        "addIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "monthButton": {},
+        "twoWeeksButton": {},
+        "weekButton": {},
+        "customRecurrenceChip": {},
+        "calendarModeButton": {},
+        "dayModeButton": {},
+        "agendaModeButton": {}
+      },
+      "occurrence": {
+        "tags": [
+          "edit"
+        ],
+        "actionsSelect": {},
+        "editOneMenuItem": {},
+        "deleteOneMenuItem": {},
+        "editAllMenuItem": {},
+        "deleteAllMenuItem": {},
+        "editMenuItem": {},
+        "deleteMenuItem": {}
+      },
+      "appointment": {
+        "tags": [
+          "edit"
+        ],
+        "titleField": {},
+        "allDayTile": {},
+        "startDateField": {},
+        "startTimeField": {},
+        "endDateField": {},
+        "lastDayField": {},
+        "endTimeField": {},
+        "locationField": {},
+        "descriptionField": {},
+        "saveButton": {},
+        "cancelButton": {}
+      },
+      "alerts": {
+        "tags": [
+          "edit"
+        ],
+        "ownTile": {},
+        "amountField": {},
+        "unitField": {},
+        "addButton": {},
+        "removeIconButton": {}
+      },
+      "recurrence": {
+        "tags": [
+          "edit"
+        ],
+        "repeatField": {},
+        "intervalField": {},
+        "weekdayChip": {},
+        "onDayChip": {},
+        "onWeekdayChip": {},
+        "monthDayField": {},
+        "ordinalField": {},
+        "weekdayField": {},
+        "endsField": {},
+        "countField": {},
+        "untilField": {}
+      },
+      "fields": {
+        "pickDateIconButton": {},
+        "pickTimeIconButton": {}
+      }
+    },
+    "tom_contacts_ui": {
+      "contactCard": {
+        "editIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "exportIconButton": {
+          "tags": [
+            "export"
+          ]
+        },
+        "deleteIconButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "contactForm": {
+        "formattedNameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "givenNameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "familyNameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "organisationField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "titleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "roleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "valueField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "typesField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "preferredIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeEntryIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addEntryButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addAddressButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "streetField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "localityField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "postalCodeField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "countryField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "birthdayField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "groupsField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "noteField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "closeButton": {},
+        "cancelButton": {}
+      },
+      "contactList": {
+        "newIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "importIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "exportIconButton": {
+          "tags": [
+            "export"
+          ]
+        },
+        "allGroupsChip": {},
+        "groupChip": {}
+      },
+      "vcfImport": {
+        "reviewDialog": {},
+        "cancelButton": {},
+        "applyButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    },
+    "tom_rich_text_editor": {
+      "editor": {
+        "tags": [
+          "edit"
+        ],
+        "richTextView": {}
+      },
+      "toolbar": {
+        "tags": [
+          "edit"
+        ],
+        "formattingPanel": {},
+        "boldIconButton": {},
+        "italicIconButton": {},
+        "underlineIconButton": {},
+        "strikethroughIconButton": {},
+        "inlineCodeIconButton": {},
+        "linkIconButton": {},
+        "textColorSelect": {},
+        "backgroundColorSelect": {},
+        "blockStyleSelect": {},
+        "bulletedListIconButton": {},
+        "numberedListIconButton": {},
+        "checklistIconButton": {},
+        "outdentIconButton": {},
+        "indentIconButton": {},
+        "codeBlockIconButton": {},
+        "dividerIconButton": {},
+        "pageBreakIconButton": {}
+      },
+      "blockStyle": {
+        "tags": [
+          "edit"
+        ],
+        "paragraphMenuItem": {},
+        "headingMenuItem": {},
+        "quoteMenuItem": {}
+      },
+      "colors": {
+        "tags": [
+          "edit"
+        ],
+        "noneMenuItem": {},
+        "redMenuItem": {},
+        "orangeMenuItem": {},
+        "yellowMenuItem": {},
+        "greenMenuItem": {},
+        "blueMenuItem": {},
+        "purpleMenuItem": {},
+        "greyMenuItem": {}
+      },
+      "link": {
+        "tags": [
+          "edit"
+        ],
+        "linkDialog": {},
+        "addressField": {},
+        "cancelButton": {},
+        "removeButton": {},
+        "confirmButton": {}
+      },
+      "codeBlock": {
+        "tags": [
+          "edit"
+        ],
+        "languageSelect": {},
+        "noLanguageMenuItem": {}
+      },
+      "markdown": {
+        "tags": [
+          "edit"
+        ],
+        "wysiwygView": {}
+      }
+    },
+    "tom_sheet_ui": {
+      "grid": {
+        "sheetEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "formula": {
+        "formulaField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertReferenceIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "openIconButton": {}
+      },
+      "commands": {
+        "copyMenuItem": {},
+        "pasteMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "fillDownMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "fillRightMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "clearMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "clearRangeMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertRowAboveMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertRowBelowMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteRowMenuItem": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "insertColumnLeftMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertColumnRightMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteColumnMenuItem": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "showAsDartMenuItem": {}
+      },
+      "asDart": {
+        "dartDialog": {},
+        "copyButton": {},
+        "closeButton": {}
+      }
+    },
+    "tom_webwork_spreadsheets": {
+      "commands": {
+        "embedMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "openMenuItem": {}
+      },
+      "refused": {
+        "notPastedDialog": {},
+        "okButton": {}
+      }
+    },
+    "tom_storage_ui": {
+      "common": {
+        "cancelButton": {},
+        "okButton": {}
+      },
+      "picker": {
+        "forgetIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "localFolderTile": {},
+        "gitHubTile": {
+          "tags": [
+            "external"
+          ]
+        },
+        "gitTile": {
+          "tags": [
+            "external"
+          ]
+        },
+        "localGitTile": {}
+      },
+      "github": {
+        "tags": [
+          "external"
+        ],
+        "locatorDialog": {},
+        "placeDialog": {},
+        "locatorField": {},
+        "placeField": {}
+      },
+      "git": {
+        "locatorDialog": {},
+        "placeDialog": {},
+        "repositoryField": {},
+        "branchField": {},
+        "localBranchField": {},
+        "fileField": {},
+        "folderField": {}
+      },
+      "failure": {
+        "openDialog": {},
+        "createDialog": {},
+        "saveDialog": {},
+        "convertDialog": {},
+        "retryButton": {},
+        "closeButton": {}
+      },
+      "saveAs": {
+        "tags": [
+          "edit"
+        ],
+        "saveAsDialog": {},
+        "nameField": {},
+        "saveButton": {},
+        "refusedDialog": {}
+      }
+    },
+    "tom_credentials_ui": {
+      "common": {
+        "cancelButton": {}
+      },
+      "key": {
+        "keyDialog": {},
+        "unlockButton": {
+          "tags": [
+            "secret"
+          ]
+        }
+      },
+      "fields": {
+        "tags": [
+          "secret"
+        ],
+        "passphraseField": {},
+        "showPassphraseIconButton": {},
+        "hidePassphraseIconButton": {},
+        "clearKeyFileIconButton": {},
+        "chooseKeyFileButton": {},
+        "rememberCheckbox": {}
+      },
+      "step": {
+        "tags": [
+          "secret"
+        ],
+        "defaultKeyTile": {},
+        "ownKeyTile": {}
+      },
+      "token": {
+        "tags": [
+          "secret"
+        ],
+        "addTokenDialog": {},
+        "tokenDialog": {},
+        "rejectedTokenDialog": {},
+        "hostField": {},
+        "tokenField": {},
+        "accountField": {},
+        "useTokenButton": {}
+      },
+      "signIn": {
+        "tags": [
+          "secret"
+        ],
+        "signInButton": {},
+        "signedInButton": {},
+        "replaceMenuItem": {},
+        "signOutMenuItem": {
+          "tags": [
+            "destructive"
+          ]
+        }
+      }
+    },
+    "tom_sync_ui": {
+      "merge": {
+        "closeButton": {},
+        "useSideButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteSideButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "keepVersionButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "confirmButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    },
+    "tom_office_editor": {
+      "common": {
+        "cancelButton": {},
+        "okButton": {},
+        "saveAsCopyButton": {
+          "tags": [
+            "export"
+          ]
+        }
+      },
+      "editor": {
+        "officeEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "detection": {
+        "downloadButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "chooseLibreOfficeButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "openLibreOfficeButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "checkAgainButton": {}
+      },
+      "password": {
+        "passwordField": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "rememberCheckbox": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "replaceRememberedCheckbox": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "openReadOnlyButton": {},
+        "openButton": {
+          "tags": [
+            "secret"
+          ]
+        }
+      },
+      "untested": {
+        "dismissButton": {}
+      },
+      "recovery": {
+        "restoreButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "discardButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "copy": {
+        "saveCopyDialog": {
+          "tags": [
+            "export"
+          ]
+        },
+        "withoutPasswordButton": {
+          "tags": [
+            "export"
+          ]
+        },
+        "withPasswordButton": {
+          "tags": [
+            "export"
+          ]
+        }
+      },
+      "conflict": {
+        "keepMineButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "takeTheirsButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "keepMineDialog": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "replaceButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "stopped": {
+        "restoreButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "reopenButton": {},
+        "reopenWithoutButton": {
+          "tags": [
+            "destructive"
+          ]
+        }
+      },
+      "failed": {
+        "tryAgainButton": {}
+      },
+      "find": {
+        "querySearchField": {},
+        "previousIconButton": {},
+        "nextIconButton": {},
+        "closeIconButton": {}
+      },
+      "status": {
+        "dialogModeSelect": {},
+        "zoomSelect": {}
+      },
+      "window": {
+        "closeIconButton": {}
+      },
+      "ribbon": {
+        "tabs": {
+          "homeButton": {},
+          "insertButton": {},
+          "layoutButton": {},
+          "reviewButton": {},
+          "viewButton": {},
+          "dataButton": {}
+        },
+        "controls": {
+          "pasteIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "cutIconButton": {
+            "tags": [
+              "edit",
+              "export"
+            ]
+          },
+          "copyIconButton": {
+            "tags": [
+              "export"
+            ]
+          },
+          "fontNameSelect": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "fontSizeSelect": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "boldIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "italicIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "underlineIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "strikethroughIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "superscriptIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "subscriptIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "fontColourIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "fontColourMenuIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignLeftIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignCentreIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignRightIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "justifyIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "bulletsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "numberingIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "paragraphDialogIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "findIconButton": {},
+          "hyperlinkIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "zoomOutIconButton": {},
+          "zoomInIconButton": {},
+          "spellingIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "highlightIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "highlightMenuIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "clearFormattingIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "characterDialogIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "indentMoreIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "indentLessIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "lineSpacingSelect": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "paragraphStyleSelect": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "imageIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "pageBreakIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "specialCharacterIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "pageNumberIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "headerIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "footerIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "pageStyleIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "orientationIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "wordCountIconButton": {},
+          "trackChangesIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "acceptChangeIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "rejectChangeIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "formattingMarksIconButton": {},
+          "webLayoutIconButton": {},
+          "printLayoutIconButton": {},
+          "backgroundColourIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "backgroundColourMenuIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignTopIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignMiddleIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignBottomIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "wrapTextIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "numberStandardIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "numberCurrencyIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "numberPercentIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "decimalsMoreIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "decimalsLessIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "formatCellsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "insertRowsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "insertColumnsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "deleteRowsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "deleteColumnsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "functionIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "chartIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "commentIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "freezePanesIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "rowHeightIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "columnWidthIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "insertSheetIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "deleteSheetIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "renameSheetIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "sortAscendingIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "sortDescendingIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "sortDialogIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "autoFilterIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "validityIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "gridLinesIconButton": {},
+          "headersIconButton": {},
+          "newSlideIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "duplicateSlideIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "slideLayoutSelect": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "textBoxIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "tableIconButton": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "colourPicker": {
+          "automaticButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "customColourButton": {
+            "tags": [
+              "edit"
+            ]
+          }
+        }
+      }
+    },
+    "tom_file_editors": {
+      "common": {
+        "cancelButton": {}
+      },
+      "editor": {
+        "textFileEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "envFileEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "text": {
+        "findIconButton": {}
+      },
+      "find": {
+        "querySearchField": {},
+        "previousIconButton": {},
+        "nextIconButton": {},
+        "closeIconButton": {}
+      },
+      "env": {
+        "viewSelect": {},
+        "showValuesSwitch": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "addEntryButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "activeCheckbox": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "keyField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "valueField": {
+          "tags": [
+            "edit",
+            "secret"
+          ]
+        },
+        "hiddenValueSelect": {},
+        "copyMenuItem": {
+          "tags": [
+            "secret",
+            "export"
+          ]
+        },
+        "showMenuItem": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "editMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "copyIconButton": {
+          "tags": [
+            "secret",
+            "export"
+          ]
+        },
+        "deleteIconButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "edit": {
+        "valueDialog": {},
+        "valueField": {
+          "tags": [
+            "edit",
+            "secret"
+          ]
+        },
+        "applyButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "add": {
+        "addEntryDialog": {},
+        "keyField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "valueField": {
+          "tags": [
+            "edit",
+            "secret"
+          ]
+        },
+        "addButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    },
+    "tom_ui_controls": {
+      "search": {
+        "previousIconButton": {},
+        "nextIconButton": {},
+        "replaceIconButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    },
+    "tom_file_session_ui": {
+      "frame": {
+        "keepMineButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "takeTheirsButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      }
+    },
+    "tom_ai_trail_ui": {
+      "common": {
+        "cancelButton": {}
+      },
+      "trail": {
+        "newSessionIconButton": {},
+        "filterSelect": {},
+        "copyAllIconButton": {},
+        "closeIconButton": {},
+        "copyEntryIconButton": {}
+      },
+      "header": {
+        "keepOnDiskButton": {
+          "tags": [
+            "export"
+          ]
+        }
+      },
+      "keep": {
+        "keepDialog": {},
+        "writeButton": {
+          "tags": [
+            "export"
+          ]
+        }
+      },
+      "entry": {
+        "expandButton": {},
+        "collapseButton": {}
+      },
+      "menu": {
+        "actionsMenuItem": {},
+        "agentMenuItem": {},
+        "renameMenuItem": {},
+        "removeMenuItem": {
+          "tags": [
+            "destructive"
+          ]
+        }
+      },
+      "rename": {
+        "renameDialog": {},
+        "nameField": {},
+        "renameButton": {}
+      },
+      "newSession": {
+        "newSessionDialog": {},
+        "nameField": {},
+        "internalTile": {},
+        "questTile": {},
+        "createButton": {}
+      },
+      "session": {
+        "sessionField": {}
+      }
+    },
+    "tom_tool_installer_ui": {
+      "installHelp": {
+        "installButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "downloadPageButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "checkAgainButton": {}
+      },
+      "run": {
+        "stopButton": {}
+      },
+      "confirm": {
+        "installDialog": {},
+        "readTermsButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "cancelButton": {},
+        "acceptButton": {
+          "tags": [
+            "external"
+          ]
+        }
+      }
+    },
+    "tom_annotations_ui": {
+      "openFailure": {
+        "unavailableDialog": {},
+        "okButton": {}
+      },
+      "migration": {
+        "migrationDialog": {},
+        "closeButton": {},
+        "cancelButton": {},
+        "convertToEncryptedButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "convertToPlainButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "convertDialog": {},
+        "convertButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "targetSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveButton": {
+          "tags": [
+            "edit",
+            "external"
+          ]
+        },
+        "retireButton": {
+          "tags": [
+            "destructive"
+          ]
+        },
+        "keepButton": {},
+        "retireDialog": {},
+        "retireConfirmButton": {
+          "tags": [
+            "destructive"
+          ]
+        }
+      },
+      "panel": {
+        "retryButton": {},
+        "addCommentIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addTodoIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addAppointmentIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "jumpIconButton": {},
+        "quoteButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cancelButton": {},
+        "saveButton": {
+          "tags": [
+            "edit",
+            "external"
+          ]
+        },
+        "replyIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "editCommentIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "resolveIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "reopenIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteCommentIconButton": {
+          "tags": [
+            "destructive"
+          ]
+        },
+        "removeTodoIconButton": {
+          "tags": [
+            "destructive"
+          ]
+        },
+        "editAppointmentIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeAppointmentIconButton": {
+          "tags": [
+            "destructive"
+          ]
+        }
+      }
+    },
+    "tom_area_layout": {
+      "areas": {
+        "areaListView": {},
+        "configurationTab": {},
+        "accountTab": {}
+      },
+      "panels": {
+        "leftPanel": {},
+        "bottomPanel": {},
+        "rightPanel": {}
+      },
+      "panes": {
+        "closeTabIconButton": {},
+        "openInAreaIconButton": {}
+      },
+      "actions": {
+        "toggleLeftPanelAction": {},
+        "toggleBottomPanelAction": {},
+        "toggleRightPanelAction": {},
+        "splitRightAction": {},
+        "pinSectionAction": {},
+        "hideAreaAction": {},
+        "showAreaAction": {},
+        "maximizeMiddleAction": {},
+        "maximizeAllAction": {},
+        "focusNextRegionAction": {},
+        "focusPreviousRegionAction": {}
+      }
+    },
+    "tom_forge_shared_ui": {
+      "errorRecovery": {
+        "cancelButton": {},
+        "overwriteButton": {},
+        "retryButton": {}
+      },
+      "inputBox": {
+        "cancelButton": {}
+      },
+      "find": {
+        "findAction": {},
+        "querySearchField": {},
+        "previousMatchIconButton": {},
+        "nextMatchIconButton": {},
+        "closeIconButton": {}
+      },
+      "overflow": {
+        "moreActionsIconButton": {}
+      },
+      "commands": {
+        "commandSearchField": {}
+      },
+      "quickPick": {
+        "itemSearchField": {}
+      }
+    },
+    "tom_webwork_ui": {
+      "attachment": {
+        "openExternallyButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "saveAsButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "openInEditorButton": {},
+        "openWithButton": {},
+        "openWithDialog": {}
+      },
+      "editors": {
+        "richtextEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "mdEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "spreadsheetEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "listEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "kanbanEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "calendarEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "passwordEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "datasetEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "scriptEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "journalEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "mindmapEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "smartlistEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "contactsEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "containerEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "foreignEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "areas": {
+        "documentsView": {},
+        "documents": {
+          "explorerTab": {},
+          "outlineTab": {},
+          "categoriesTab": {},
+          "searchTab": {},
+          "workspaceTab": {},
+          "collaborationTab": {},
+          "linksTab": {},
+          "welcome": {
+            "registerLocationButton": {
+              "tags": [
+                "edit"
+              ]
+            },
+            "newButton": {
+              "tags": [
+                "edit"
+              ]
+            },
+            "openButton": {}
+          }
+        },
+        "configurationPanel": {},
+        "configuration": {
+          "settingsTab": {}
+        },
+        "accountPanel": {},
+        "account": {
+          "accountTab": {}
+        },
+        "switchAreaDialog": {},
+        "todosView": {},
+        "todos": {
+          "listsTab": {},
+          "typesTab": {},
+          "tagsTab": {},
+          "searchTab": {},
+          "linksTab": {}
+        },
+        "remindersView": {},
+        "reminders": {
+          "listsTab": {},
+          "searchTab": {},
+          "linksTab": {}
+        },
+        "journalView": {},
+        "journal": {
+          "journalsTab": {},
+          "linksTab": {}
+        },
+        "calendarView": {},
+        "calendar": {
+          "calendarsTab": {},
+          "linksTab": {}
+        },
+        "boardsView": {},
+        "boards": {
+          "boardsTab": {},
+          "linksTab": {}
+        },
+        "contactsView": {},
+        "contacts": {
+          "contactsTab": {},
+          "groupsTab": {},
+          "searchTab": {},
+          "linksTab": {}
+        },
+        "passwordsView": {},
+        "passwords": {
+          "entriesTab": {}
+        },
+        "scriptingView": {},
+        "scripting": {
+          "scriptsTab": {},
+          "runsTab": {}
+        }
+      },
+      "actions": {
+        "showDocumentsAction": {},
+        "showConfigurationAction": {},
+        "showAccountAction": {},
+        "switchAreaAction": {},
+        "nextAreaAction": {},
+        "previousAreaAction": {},
+        "extractAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "inlineAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertReferenceAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "newSectionAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "annotateAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "toggleFoldAction": {},
+        "sheetInsertRowAboveAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "sheetInsertRowBelowAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "sheetDeleteRowAction": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "sheetInsertColumnLeftAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "sheetInsertColumnRightAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "sheetDeleteColumnAction": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "boardMoveCardAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "calendarAddAppointmentAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "openDocumentAction": {},
+        "openBundleAction": {},
+        "openSectionTabAction": {},
+        "showConflictsAction": {},
+        "printAction": {
+          "tags": [
+            "export"
+          ]
+        },
+        "copyFormattedAction": {
+          "tags": [
+            "export"
+          ]
+        },
+        "exportICalendarAction": {
+          "tags": [
+            "export"
+          ]
+        },
+        "formatBoldAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatItalicAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatUnderlineAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatStrikethroughAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatCodeAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatLinkAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatTextColorAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatBackgroundColorAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatParagraphAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatHeading1Action": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatHeading2Action": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatHeading3Action": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatQuoteAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatBulletedListAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatNumberedListAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatTodoListAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatOutdentAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatIndentAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatCodeBlockAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatDividerAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatPageBreakAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "newDocumentAction": {},
+        "saveAction": {},
+        "saveAsAction": {},
+        "saveAllAction": {},
+        "importICalendarAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "splitRightAction": {},
+        "toggleSourceAction": {},
+        "syncNowAction": {},
+        "showFormattingAction": {},
+        "commandSearchAction": {},
+        "startFreshAction": {
+          "tags": [
+            "destructive"
+          ]
+        },
+        "markAllReadAction": {},
+        "clearDoneAction": {},
+        "openNotificationAction": {},
+        "dismissNotificationAction": {},
+        "snoozeAction": {},
+        "completeReminderAction": {},
+        "replyAction": {},
+        "showOutputAction": {},
+        "reviewConflictAction": {},
+        "openSettingsAction": {},
+        "retryAction": {},
+        "detailsAction": {},
+        "enterKeyAction": {},
+        "installAiAction": {},
+        "saveNowAction": {},
+        "allowSystemNotificationsAction": {},
+        "toggleProblemsAction": {},
+        "toggleOutputAction": {},
+        "toggleScriptsAction": {},
+        "toggleAiAction": {},
+        "openLogFileAction": {},
+        "cancelScriptRunAction": {},
+        "showScriptResultAction": {},
+        "runScriptSectionAction": {},
+        "importVcfAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "exportVcfAction": {
+          "tags": [
+            "export"
+          ]
+        },
+        "linkToContactAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addToContactsAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteContactAction": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "tabs": {
+        "locateButton": {},
+        "closeButton": {},
+        "unlockButton": {}
+      },
+      "icons": {
+        "moreIconButton": {}
+      },
+      "status": {
+        "documentButton": {},
+        "keyButton": {},
+        "sectionButton": {},
+        "dirtyButton": {},
+        "viewModeSelect": {}
+      },
+      "unsaved": {
+        "quitDialog": {},
+        "saveAllDialog": {},
+        "cancelButton": {},
+        "keepButton": {},
+        "saveNowButton": {},
+        "saveAllButton": {}
+      },
+      "continue": {
+        "continueDialog": {},
+        "startFreshDialog": {},
+        "continueButton": {},
+        "startFreshButton": {},
+        "cancelButton": {},
+        "discardButton": {
+          "tags": [
+            "destructive"
+          ]
+        }
+      },
+      "rightPanel": {
+        "activityTab": {},
+        "annotationsPanel": {},
+        "notificationsPanel": {}
+      },
+      "notifications": {
+        "detailsDialog": {},
+        "closeButton": {},
+        "allChip": {},
+        "needsYouChip": {},
+        "remindersChip": {},
+        "calendarChip": {},
+        "teamChip": {},
+        "aiChip": {},
+        "syncChip": {},
+        "messagesChip": {},
+        "appChip": {}
+      },
+      "configuration": {
+        "webworkPreferencesPanel": {
+          "preferencesSection": {},
+          "stateField": {},
+          "reportUnsavedSwitch": {},
+          "themeModeSelect": {},
+          "defaultCategoriesField": {}
+        },
+        "webworkNotificationsPanel": {
+          "notificationsSection": {
+            "sourcesSection": {},
+            "remindersSection": {},
+            "historySection": {}
+          },
+          "stateField": {},
+          "reportUnsavedSwitch": {},
+          "remindersPanelSwitch": {},
+          "remindersSystemSwitch": {},
+          "calendarPanelSwitch": {},
+          "calendarSystemSwitch": {},
+          "teamPanelSwitch": {},
+          "teamSystemSwitch": {},
+          "aiPanelSwitch": {},
+          "aiSystemSwitch": {},
+          "syncPanelSwitch": {},
+          "syncSystemSwitch": {},
+          "messagesPanelSwitch": {},
+          "messagesSystemSwitch": {},
+          "appPanelSwitch": {},
+          "appSystemSwitch": {},
+          "snoozeStepsField": {},
+          "appointmentAlertsField": {},
+          "dateOnlyTimeField": {},
+          "quietHoursFromField": {},
+          "quietHoursToField": {},
+          "historyDaysField": {},
+          "historyEntriesField": {}
+        },
+        "webworkIdentityPanel": {
+          "identitySection": {},
+          "stateField": {},
+          "reportUnsavedSwitch": {},
+          "authorIdField": {},
+          "displayNameField": {}
+        },
+        "webworkAppearancePanel": {
+          "appearanceSection": {},
+          "stateField": {},
+          "reportNoteSwitch": {},
+          "themeOverrideSelect": {}
+        },
+        "webworkFormulaPanel": {
+          "formulaSection": {},
+          "stateField": {},
+          "backendSelect": {}
+        },
+        "webworkSyncPanel": {
+          "syncSection": {
+            "backoffSection": {}
+          },
+          "stateField": {},
+          "enabledSwitch": {},
+          "pollIntervalField": {},
+          "targetsField": {},
+          "directionsField": {},
+          "backoffThrottleField": {},
+          "backoffBlockField": {},
+          "backoffJitterField": {},
+          "availableSyncSwitch": {}
+        },
+        "webworkAiPanel": {
+          "aiSection": {},
+          "stateField": {},
+          "enabledSwitch": {},
+          "semanticSearchSwitch": {},
+          "foldersField": {},
+          "hostedWorkspaceSelect": {},
+          "nodePathField": {},
+          "availableNodeSwitch": {}
+        },
+        "webworkScriptingPanel": {
+          "scriptingSection": {
+            "fullSection": {},
+            "agentSection": {}
+          },
+          "stateField": {},
+          "fullAgentsApiSwitch": {},
+          "fullAllowSaveSwitch": {},
+          "fullDcliBridgesSwitch": {},
+          "fullTimeoutField": {},
+          "agentAgentsApiSwitch": {},
+          "agentAllowSaveSwitch": {},
+          "agentDcliBridgesSwitch": {},
+          "agentTimeoutField": {}
+        },
+        "webworkAgentToolsPanel": {
+          "agentToolsSection": {},
+          "stateField": {},
+          "enabledSwitch": {},
+          "allowWriteSwitch": {},
+          "allowedTypesField": {},
+          "scriptStepsField": {},
+          "scriptSecondsField": {},
+          "auditDaysField": {},
+          "viewAuditButton": {},
+          "availableScriptsSwitch": {}
+        },
+        "webworkCachePanel": {
+          "cacheSection": {},
+          "stateField": {},
+          "quotaField": {},
+          "encryptedSwitch": {},
+          "clearButton": {},
+          "availableClearSwitch": {}
+        },
+        "webworkLayoutPanel": {
+          "layoutSection": {},
+          "resetButton": {}
+        },
+        "webworkAiTrailPanel": {
+          "aiTrailSection": {},
+          "stateField": {},
+          "autoOpenSwitch": {},
+          "directoryField": {},
+          "availableDirectorySwitch": {}
+        },
+        "webworkLogsPanel": {
+          "logsSection": {},
+          "stateField": {},
+          "levelSelect": {},
+          "revealButton": {}
+        },
+        "webworkLocationsPanel": {
+          "locationsSection": {},
+          "locationsField": {}
+        },
+        "webworkCollaborationPanel": {
+          "collaborationSection": {},
+          "collaborationField": {}
+        },
+        "webworkKeysPanel": {
+          "keysSection": {
+            "tags": [
+              "secret"
+            ]
+          },
+          "keysField": {
+            "tags": [
+              "secret"
+            ]
+          },
+          "tags": [
+            "secret"
+          ]
+        },
+        "webworkDeviceLocationsPanel": {
+          "deviceLocationsSection": {},
+          "deviceLocationsField": {}
+        },
+        "webworkTokensPanel": {
+          "tokensSection": {
+            "tags": [
+              "secret"
+            ]
+          },
+          "tokensField": {
+            "tags": [
+              "secret"
+            ]
+          },
+          "tags": [
+            "secret"
+          ]
+        },
+        "documentPropertiesButton": {},
+        "webworkAreaDocumentsPanel": {
+          "areaDocumentsSection": {},
+          "areaDocumentsField": {}
+        },
+        "webworkExternalToolsPanel": {
+          "externalToolsSection": {},
+          "externalToolsField": {}
+        },
+        "webworkAreaGatheringPanel": {
+          "areaGatheringSection": {},
+          "stateField": {},
+          "todosSelect": {},
+          "remindersSelect": {},
+          "calendarSelect": {},
+          "boardsSelect": {}
+        }
+      },
+      "bottomPanel": {
+        "problemsTab": {},
+        "outputTab": {},
+        "scriptsTab": {},
+        "aiTab": {}
+      },
+      "problems": {
+        "errorsChip": {},
+        "warningsChip": {},
+        "infosChip": {},
+        "documentPartsChip": {},
+        "referencesChip": {},
+        "formulasChip": {},
+        "syncChip": {},
+        "annotationsChip": {},
+        "scriptsChip": {},
+        "todoFilesChip": {},
+        "itemsChip": {},
+        "datasetsChip": {}
+      },
+      "output": {
+        "channelSelect": {},
+        "levelSelect": {},
+        "operationField": {},
+        "copyButton": {}
+      },
+      "items": {
+        "allFieldsButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "showInAreaButton": {}
+      },
+      "create": {
+        "startSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "createDialog": {},
+        "nameField": {},
+        "chooseButton": {},
+        "changeButton": {},
+        "cancelButton": {},
+        "createButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "areaDocuments": {
+        "firstUseDialog": {},
+        "createButton": {},
+        "otherPlaceButton": {},
+        "addRepositoryButton": {},
+        "localFolderButton": {},
+        "cancelButton": {},
+        "candidatesDialog": {},
+        "useCandidateButton": {},
+        "noneButton": {},
+        "importDialog": {},
+        "importButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "skipButton": {},
+        "createAgainButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "chooseButton": {},
+        "chooseDialog": {},
+        "clearButton": {}
+      },
+      "gathering": {
+        "everyDocumentButton": {},
+        "openItemButton": {}
+      },
+      "todos": {
+        "allListsButton": {},
+        "typeFirstSwitch": {},
+        "searchField": {},
+        "clearFiltersButton": {},
+        "rowMenuIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "makeTodoButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveToRemindersButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "allFieldsButton": {},
+        "openInListButton": {}
+      },
+      "reminders": {
+        "searchField": {},
+        "duplicateButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "rowMenuIconButton": {},
+        "moveToTodosButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "allFieldsButton": {}
+      },
+      "journal": {
+        "newJournalButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "journalOptionsIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteJournalMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "calendarArea": {
+        "searchField": {}
+      },
+      "sectionAreas": {
+        "searchField": {}
+      },
+      "contacts": {
+        "searchField": {},
+        "backIconButton": {},
+        "pasteDialog": {},
+        "pasteField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "importButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cancelButton": {},
+        "deleteDialog": {},
+        "deleteButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "externalTools": {
+        "pathField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "savePathButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "checkAgainButton": {}
+      },
+      "kitFile": {
+        "openButton": {},
+        "openWithButton": {},
+        "openWithDialog": {}
+      },
+      "kitEditorClosing": {
+        "unsavedDialog": {},
+        "cancelButton": {},
+        "dontSaveButton": {},
+        "saveButton": {}
+      },
+      "officePasswordList": {
+        "passwordsDialog": {},
+        "passwordField": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "skipButton": {},
+        "dontSkipButton": {},
+        "notNowButton": {},
+        "rememberButton": {
+          "tags": [
+            "secret"
+          ]
+        }
+      }
+    }
+  }
+}

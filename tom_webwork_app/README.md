@@ -24,7 +24,7 @@ This root binds them.
   raises `TomTokenRequiredException`, which is the accurate answer, whereas
   leaving it out would make a `github:` locator look like an unrecognised
   address. **Every tier is reachable from the same two commands**:
-  `WebworkLocalFileActions` opens and creates through the shell's location
+  `WebworkFileActions` opens and creates through the shell's location
   picker and its tier steps (`tom_storage_ui`'s `TomLocationSteps`), which list registered
   places of every tier as one list and then offer "A folder on this
   computer…" (the platform's file dialogs, behind `WebworkNativeFilePickers`
@@ -44,7 +44,7 @@ This root binds them.
   writer queue. The device theme (`appearanceThemeMode`) overrides the roaming
   theme on the `MaterialApp`; the layout reset clears the four layout keys;
   `WebworkAppTokenSource` is the token keeper the Tokens section lists, replaces
-  and revokes through; `WebworkLocalFileActions.forgetLocation` is the forget
+  and revokes through; `WebworkFileActions.forgetLocation` is the forget
   behind the picker and both Locations sections.
 - **The D32 script host** — `WebworkD4rtScriptHost`, built by name here for
   the reason the AI provider is: `tom_webwork_ui` consumes `WebworkScriptHost`
@@ -100,8 +100,10 @@ This root binds them.
   storage-backend set the documents resolve through. This root names `tom_github_api` for the
   direct GitHub storage tier (D3 §2.3); the issue store's own client is built
   in the desktop package.
-- **`WebworkLocalFileActions`** — the shell's `WebworkShellActions` over the
-  local filesystem (D3 §2). A locator is a path whose extension picks the
+- **`webworkDesktopFileActions`** — `tom_webwork_desktop`'s
+  `WebworkFileActions` (the shell's `WebworkShellActions`, shared with the
+  mobile root) over the platform's file dialogs (`WebworkNativeFilePickers`),
+  its dialog titles in this application's texts (D3 §2). A locator is a path whose extension picks the
   format: `…/doc.webwork/` (bundle directory), `…/doc.webwork.zip`,
   `…/doc.webwork.kdbx`. It performs no IO itself — it picks locators, runs the
   dialogs, and hands the work to the lifecycle controller, so a save is one
@@ -382,7 +384,7 @@ chosen by the user's own install — so the only cross-build limit is
 
 That is a design statement, not a gap. D3 §5 gives web the *remote tiers
 only* — GitHub and git on a server, no local-filesystem backend — whereas everything distinctive about this app is the
-local filesystem: `WebworkLocalFileActions` picks filesystem locators, and
+local filesystem: `WebworkFileActions` picks filesystem locators, and
 `WebworkAppSettings.local` sits in the platform app-support directory. A web
 build is therefore a **different composition root** over the same
 `tom_webwork_ui` shell, not a build flag on this one, and it is tracked
@@ -554,7 +556,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 // `package:tom_webwork_app/src/…` — the same library, addressed from where
 // the reader is standing.
 import 'package:tom_webwork_views/tom_webwork_views.dart';
-import 'package:tom_webwork_app/src/local_file_actions.dart';
+import 'package:tom_webwork_app/src/file_actions.dart';
 
 WebworkAppState buildDesktopRoot() {
   // 0. Where D3 §7.1 findings go. Bounded and in-memory, which is what core
@@ -658,7 +660,7 @@ WebworkAppState buildDesktopRoot() {
   );
 
   // 4. Which lifecycle commands the chrome runs (open/save locators).
-  app.actions = WebworkLocalFileActions(app);
+  app.actions = webworkDesktopFileActions(app);
   // 5. Which content-type editors exist. Registering them *here* is what keeps
   //    `tom_webwork_ui`'s imports off `appflowy_editor` / `pluto_grid` /
   //    `table_calendar`.

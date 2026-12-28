@@ -81,6 +81,7 @@ const _notYetMounted = <String, String>{
   'tom_webwork_file_drop': 'the sweep 11_woneb0',
   'tom_webwork_passwords': 'the sweep 11_woneb0',
   'tom_webwork_todos': 'the sweep 11_woneb0',
+  'tom_webwork_script_editor': 'the sweep 11_woneb0',
   'tom_webwork_views': 'the sweep 11_woneb0',
   'tom_webwork_webforge':
       'the sweep 11_woneb0 (its Open With entry for the TomSpecs editor)',

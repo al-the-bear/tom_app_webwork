@@ -19,6 +19,7 @@ const List<String> webworkCiStages = [
   'licences',
   'ui',
   'web',
+  'mobile',
   'desktop',
   'package',
   'shared',
@@ -31,12 +32,14 @@ const Map<String, String> webworkCiStageDescriptions = {
   'seams':
       'check_package_seams (incl. the Webwork -> Forge licence '
       'direction) and buildkit :unreferenced',
-  'licences':
-      'the THIRD_PARTY, per-package licence, copyleft-lock and editor licence-path tests',
+  'licences': 'the THIRD_PARTY, per-package licence, copyleft-lock and editor licence-path tests',
   'ui':
       'the golden suites and the UI flows (tags golden, ui-flow) on macOS; '
       'prints where the failure diffs and the screenshots are',
   'web': 'flutter build web --release in tom_webwork_web',
+  'mobile':
+      'the release builds of tom_webwork_mobile: iOS (macOS hosts, '
+      'unsigned) and the Android APK',
   'desktop':
       "the host's release build of each desktop root (tom_webwork_app and "
       'Webforge, package_app.dart)',
@@ -266,6 +269,48 @@ class WebworkCiStages {
           ],
           needsFlutter: true,
           produces: p.join(web.directory, 'build', 'web', 'main.dart.js'),
+        );
+      case 'mobile':
+        // The phone and tablet root (D3 §5): its iOS build needs Xcode, so
+        // a macOS host; its APK the Android SDK, on any host. Unsigned for
+        // iOS (a device build is signed by the developer's team when it is
+        // run); the APK is signed with the key the build finds outside the
+        // repository, else the debug key.
+        final mobile = workspace.package('tom_webwork_mobile');
+        if (Platform.isMacOS) {
+          await step(
+            stage,
+            'tom_webwork_mobile ios',
+            'mobile.ios.log',
+            [
+              run.tool(mobile, ['build', 'ios', '--release', '--no-codesign']),
+            ],
+            needsFlutter: true,
+            produces: p.join(
+              mobile.directory,
+              'build',
+              'ios',
+              'iphoneos',
+              'Runner.app',
+            ),
+          );
+        }
+        await step(
+          stage,
+          'tom_webwork_mobile android',
+          'mobile.android.log',
+          [
+            run.tool(mobile, ['build', 'apk', '--release']),
+          ],
+          needsFlutter: true,
+          produces: p.join(
+            mobile.directory,
+            'build',
+            'app',
+            'outputs',
+            'flutter-apk',
+            'app-release.apk',
+          ),
         );
       case 'desktop':
         final host = Platform.operatingSystem;

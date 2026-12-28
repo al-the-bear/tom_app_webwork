@@ -17,7 +17,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart'
     show webworkInstallAuthorization, webworkInstallTextResources;
-import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_webwork_script_editor/tom_webwork_script_editor.dart';
 
 import 'generated/summary_scopes.g.dart';
 import 'webforge.dart';

@@ -11,7 +11,7 @@
 /// The native directory dialog is the one thing a widget test cannot answer,
 /// so it is stood in for through `WebworkNativeFilePickers`.
 ///
-/// **Deadline.** `WebworkLocalFileActions` can spawn a child (the print
+/// **Deadline.** `WebworkFileActions` can spawn a child (the print
 /// opener), so this file states its own harness bound (seam TEST-DEADLINE),
 /// though no case here prints; [_finish] bounds a command at
 /// [_commandPolls] × 20 ms, well inside the harness bound.
@@ -32,7 +32,9 @@ import 'package:tom_git/io.dart';
 import 'package:tom_git/testing.dart';
 import 'package:tom_git/tom_git.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_webwork_app/src/local_file_actions.dart';
+import 'package:tom_webwork_app/src/file_actions.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart'
+    show WebworkFileActions, WebworkNativeFilePickers;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -68,7 +70,7 @@ TomGitStorage _gitStorage(GitMemoryServer server) => TomGitStorage(
 
 typedef _Rig = ({
   WebworkAppState app,
-  WebworkLocalFileActions actions,
+  WebworkFileActions actions,
   TomSyncScheduler scheduler,
 });
 
@@ -102,7 +104,7 @@ Future<_Rig> _rig(
     await scheduler.dispose();
     lifecycle.close();
   });
-  final actions = WebworkLocalFileActions(
+  final actions = webworkDesktopFileActions(
     app,
     pickers: pickers,
     locations: locations,
