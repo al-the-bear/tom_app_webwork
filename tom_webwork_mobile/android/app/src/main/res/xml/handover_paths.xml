@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The folder of the copies handed to another app (Open in another app,
+     OR-12): under the app's cache, nothing else is shared. -->
+<paths>
+    <cache-path name="handover" path="handover/" />
+</paths>

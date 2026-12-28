@@ -7795,6 +7795,24 @@
       "openExternallyButton": {
         "label": "Open externally"
       },
+      "openInAnotherAppButton": {
+        "label": "Open in another app"
+      },
+      "takeBackButton": {
+        "label": "Take back a changed copy…"
+      },
+      "anotherAppText": {
+        "label": "Edit it in another app on this device: when it saves the file, the changed file comes back into this section. An app that saves a copy elsewhere: take the copy back."
+      },
+      "returnedSavedText": {
+        "label": "The changed ${name} was saved into its section."
+      },
+      "returnedReadOnlyText": {
+        "label": "The changed ${name} was not taken in: the document is read-only."
+      },
+      "returnedFailedText": {
+        "label": "The changed ${name} could not be taken in: ${reason}"
+      },
       "saveAsButton": {
         "label": "Save as…"
       },
@@ -7818,6 +7836,12 @@
       },
       "openWithDialog": {
         "title": "Open with"
+      },
+      "addFilePickText": {
+        "label": "Add a file"
+      },
+      "addFileNoPickerText": {
+        "label": "This build cannot pick files."
       }
     },
     "drop": {
@@ -8364,6 +8388,9 @@
       },
       "deleteContactAction": {
         "label": "Delete contact"
+      },
+      "addFileAction": {
+        "label": "Add a file…"
       }
     },
     "tabs": {

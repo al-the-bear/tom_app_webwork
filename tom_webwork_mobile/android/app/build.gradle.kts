@@ -81,4 +81,7 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // FileProvider: a file handed to another app as a content URI it may
+    // write to (Open in another app, OR-12).
+    implementation("androidx.core:core:1.17.0")
 }

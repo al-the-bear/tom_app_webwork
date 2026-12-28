@@ -22,6 +22,7 @@ dependencies:
   http: ^1.6.0
   file_selector: ^1.0.3
   path: ^1.9.0
+  uuid: ^4.5.1
   tom_flutter_ui: ^2.0.0
   tom_basics: ">=3.3.0"
   tom_core_kernel_base: ^1.5.1
@@ -70,6 +71,13 @@ dependencies:
     path: ../../tom_ai/modules/tom_rich_text_editor
   tom_webwork_export:
     path: ../../tom_ai/modules_forge/tom_webwork_export
+  # A file section's PDF in PDFium (OR-13 (c)); its build hook bundles
+  # PDFium into the app (iOS 17 and later).
+  tom_forge_pdf_pdfium:
+    path: ../../tom_ai/modules_forge/tom_forge_pdf_pdfium
+  # The PDF editor's storage hook (tomDocumentStorageOf).
+  tom_file_session:
+    path: ../../tom_ai/modules/tom_file_session
 
 dev_dependencies:
   flutter_test:

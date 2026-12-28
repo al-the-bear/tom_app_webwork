@@ -7,7 +7,10 @@
 /// - MR-2: the file actions are the native roots' shared ones over the app's
 ///   documents folder, the D3 §3 cache defaults to 256 MiB, and the device
 ///   state lives under the app's data folder, never the documents folder;
-/// - MR-3: no AI transport is configured (D13 is left out on a phone).
+/// - MR-3: no AI transport is configured (D13 is left out on a phone);
+/// - MR-4: a file section goes to another app (OR-12): the file actions
+///   offer the round trip, over the hand-over folder the root was given, and
+///   the browser's *Open externally* hands over through it too.
 ///
 /// **Deadline.** The settings container runs a key derivation (seam
 /// TEST-DEADLINE).
@@ -24,6 +27,7 @@ import 'package:tom_core_storage/settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_mobile/main.dart';
+import 'package:tom_webwork_mobile/src/another_app.dart';
 import 'package:tom_webwork_mobile/src/sandbox_files.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -104,6 +108,12 @@ void main() {
 
     // MR-3
     expect(app.ai.isAvailable, isFalse);
+
+    // MR-4
+    expect(app.attachmentActions, isA<WebworkAnotherAppActions>());
+    final handover = (actions as WebworkMobileFileActions).handover;
+    expect(handover.folder, '${data.path}/handover');
+    expect(files.handover, same(handover));
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(

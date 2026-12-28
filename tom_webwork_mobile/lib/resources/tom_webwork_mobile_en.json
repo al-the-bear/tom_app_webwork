@@ -10,8 +10,14 @@
       "wrongKindMessage": {
         "text": "\"${name}\" is not a ${kinds} file."
       },
-      "openExternallyMessage": {
-        "text": "Opening a file in another app is not offered on this device yet; use Save as to put it in Webwork's folder, where the Files app reaches it."
+      "anotherAppTitleText": {
+        "label": "Open ${name} in"
+      },
+      "takeBackLabelText": {
+        "label": "The changed copy of ${name}"
+      },
+      "noAppMessage": {
+        "text": "No app on this device opens ${name}; use Save as to put it in Webwork's folder, where the Files app reaches it."
       }
     },
     "sandbox": {

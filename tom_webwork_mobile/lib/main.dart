@@ -27,7 +27,13 @@ import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_file_system/io.dart' show TomLocalFileSystem;
-import 'package:tom_forge_kit/tom_forge_kit.dart' show ForgeFileStateStore;
+import 'package:tom_file_session/io.dart' show tomDocumentStorageOf;
+import 'package:tom_file_session/tom_file_session.dart' show TomDocumentStorage;
+import 'package:tom_file_system/tom_file_system.dart' show TomFileSystem;
+import 'package:tom_forge_kit/tom_forge_kit.dart'
+    show ForgeFileStateStore, ForgeKitModule;
+import 'package:tom_forge_pdf_pdfium/tom_forge_pdf_pdfium.dart'
+    show ForgePdfiumModule;
 import 'package:tom_host_ui/tom_host_ui.dart' show TomFlutterClipboardPort;
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
@@ -38,6 +44,7 @@ import 'package:tom_webwork_scripts/d4rt.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 
+import 'src/another_app.dart';
 import 'src/sandbox_files.dart';
 import 'src/texts.dart';
 
@@ -77,6 +84,11 @@ Future<void> main() async {
   // D34 §4.1: one formula backend per process, chosen from this device's
   // settings before any sheet is evaluated.
   final formulaBackend = selectWebworkFormulaBackend(device);
+  // Open in another app (OR-12): the copies handed to other apps, under the
+  // app's cache (the folder Android's FileProvider shares); what a previous
+  // run left there is removed.
+  final handover = '${(await getTemporaryDirectory()).path}/handover';
+  await WebworkHandover.clear(handover);
   runApp(
     WebworkMobileApp(
       dataDirectory: data.path,
@@ -84,6 +96,8 @@ Future<void> main() async {
       device: device,
       auditLog: audit,
       formulaBackend: formulaBackend,
+      handoverDirectory: handover,
+      kitModules: webworkMobileKitModules,
       // D4 §2.10: reminders and appointments also ring as the platform's
       // notifications.
       systemNotifier: WebworkLocalSystemNotifier(),
@@ -112,6 +126,9 @@ class WebworkMobileApp extends StatefulWidget {
     this.formulaBackend,
     this.sessionTokens = const [],
     this.systemNotifier,
+    this.handoverDirectory,
+    this.openFileInAnotherApp = webworkOpenFileInAnotherApp,
+    this.kitModules,
   });
 
   /// The app's device-local directory (the app-support directory): the D3
@@ -149,6 +166,19 @@ class WebworkMobileApp extends StatefulWidget {
   /// The platform's notifications; none: the Notifications section alone.
   final WebworkSystemNotifier? systemNotifier;
 
+  /// Where the copies handed to other apps are written ([WebworkHandover]);
+  /// null for `handover/` under [dataDirectory]. [main] passes the one under
+  /// the app's cache, which Android's FileProvider shares.
+  final String? handoverDirectory;
+
+  /// The native *Open in another app*; a test passes its own.
+  final WebworkOpenFileInAnotherApp openFileInAnotherApp;
+
+  /// The kit modules the Documents area's file sections open in: [main]
+  /// passes [webworkMobileKitModules] (a PDF in PDFium); null registers
+  /// none (a test without the native library).
+  final List<ForgeKitModule> Function(WebworkAppState app)? kitModules;
+
   @override
   State<WebworkMobileApp> createState() => _WebworkMobileAppState();
 }
@@ -168,6 +198,7 @@ class _WebworkMobileAppState extends State<WebworkMobileApp> {
   late final WebworkD4rtScriptHost _scriptHost;
   late final WebworkDesktopDeviceBinding _deviceBinding;
   late final WebworkAppState _app;
+  late final WebworkHandover _handover;
   late final TomFileDiagnostics _logFile;
   late final WebworkSessionLog _diagnostics;
   late final TomLogOutput _previousTomLogOutput;
@@ -323,20 +354,32 @@ class _WebworkMobileAppState extends State<WebworkMobileApp> {
     if (widget.systemNotifier case final notifier?) {
       unawaited(_app.bindSystemNotifier(notifier));
     }
-    // D4 §2.2: the kit the Documents area's editors are drawn with; a phone
-    // registers no office or PDF editor.
-    _app.kitApi = webworkKitApi(
+    // D4 §2.2: the kit the Documents area's editors are drawn with, and the
+    // file sections' editors in it (OR-13: a PDF in PDFium; an office file
+    // has none on a phone and goes to another app).
+    final kit = webworkKitApi(
       _app,
       stateStore: ForgeFileStateStore(
         TomLocalFileSystem(widget.dataDirectory),
         folder: 'kit/',
       ),
     );
-    _app.actions = WebworkFileActions(
+    for (final module
+        in widget.kitModules?.call(_app) ?? const <ForgeKitModule>[]) {
+      kit.registerModule(module);
+    }
+    _app.kitApi = kit;
+    _handover = WebworkHandover(
+      folder: widget.handoverDirectory ?? '${widget.dataDirectory}/handover',
+      open: widget.openFileInAnotherApp,
+    );
+    _app.actions = WebworkMobileFileActions(
       _app,
+      handover: _handover,
       pickers: WebworkSandboxFiles(
         root: widget.documentsDirectory,
         context: () => _app.flowContext?.call(),
+        handover: _handover,
       ),
       newDocumentTitle: () => _texts.text('files.newDocumentTitleText.label'),
       saveAsTitle: () => _texts.text('files.saveAsTitleText.label'),
@@ -418,6 +461,7 @@ class _WebworkMobileAppState extends State<WebworkMobileApp> {
 
   @override
   void dispose() {
+    unawaited(_handover.dispose());
     unawaited(_scheduler.dispose());
     unawaited(_scriptHost.dispose());
     _app.dispose();
@@ -460,3 +504,29 @@ class _WebworkMobileAppState extends State<WebworkMobileApp> {
     ),
   );
 }
+
+/// The kit modules of the phone and tablet application (OR-13 (c)): Forge's
+/// PDFium adapter, constructed under its package's name, with Webwork's
+/// storage hook; PDFium is the library the build hook bundles into the app.
+List<ForgeKitModule> webworkMobileKitModules(WebworkAppState app) => [
+  webworkInPackageScope(
+    'tom_forge_pdf_pdfium',
+    () => ForgePdfiumModule(
+      openExternal: webworkMobileOpenUri,
+      storageOf: webworkMobileKitStorageOf,
+    ),
+  ),
+];
+
+/// Where a file of the kit's file system is stored, for the PDF editor: the
+/// mount of Webwork's joined file system that holds it (a file section opens
+/// on a working copy).
+TomDocumentStorage? webworkMobileKitStorageOf(
+  TomFileSystem fileSystem,
+  Uri uri,
+) => tomDocumentStorageOf(
+  fileSystem is WebworkJoinedFileSystem
+      ? fileSystem.mountOf(uri) ?? fileSystem
+      : fileSystem,
+  uri,
+);

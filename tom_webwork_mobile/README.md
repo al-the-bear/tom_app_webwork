@@ -22,7 +22,7 @@ iPad.
 | AI (D13) | VS Code server / Node child | **absent** (no agent process on a phone) |
 | Workspace browser (D36) | yes | **absent** |
 | Script editor (D33) | analyzer-backed | **D33 §3.7's plain editor** (the analyzer is not shipped) |
-| Office and PDF file sections | PDFium, pdf.js, LibreOfficeKit | **none yet**: *Save as* puts the file in the documents folder |
+| Office and PDF file sections | PDFium, pdf.js, LibreOfficeKit | **PDFium** for a PDF (the library bundled into the app); an office file goes to **another app** and its changed copy comes back into its section |
 | Clipboard | the runners' native halves (rich copy, concealed secrets) | **Flutter's clipboard**: plain text; a copied secret is cleared when the clipboard still holds it |
 | Print | the platform's print pipeline | **none**: print offers the `.html` file |
 | Webview | the D39 review page, later | **none** in this build |
@@ -42,19 +42,41 @@ then the documents, a `.webwork` folder bundle as one document — with *New
 folder* and, when saving, a file-name field. Nothing above the documents
 folder is reached. A file from elsewhere (a key file, a `.ics` or `.vcf` to
 import) comes through the platform's document picker and is read; an export
-or *Save as* of an attachment is written into the documents folder. Opening a
-file in another app is not offered yet.
+or *Save as* of an attachment is written into the documents folder.
 
 On iOS the documents folder is the app's `Documents` (`UIFileSharingEnabled`,
 `LSSupportsOpeningDocumentsInPlace`): the Files app shows it under *On My
 iPhone › Webwork*, so documents can be copied in and out there. On Android
 it is the app's own storage.
 
+## Files in another app
+
+A phone has no office editor (OR-12), so an office file section offers *Open
+in another app*: the file is written to a hand-over folder under the app's
+cache (`WebworkHandover`, cleared at every start) and handed out on the
+channel `tom_webwork_mobile/another_app`, whose native halves are
+`MainActivity.kt` and `AppDelegate.swift`.
+
+- **Android** hands it out as a content URI of the app's `FileProvider`
+  (`res/xml/handover_paths.xml`) with a write grant, `ACTION_EDIT` when an
+  app edits the type, else `ACTION_VIEW`, through the platform's chooser. An
+  app that saves into the URI changes the copy, and when Webwork comes back
+  to the foreground the changed copy is saved into its section, one undo
+  step, like an editor's save.
+- **iOS** hands it out through the *Open in* menu; the other app works on a
+  copy of its own, so its changed file comes back through *Take back a
+  changed copy*, the platform's document picker.
+
+A PDF section opens in Forge's PDFium editor (`ForgePdfiumModule`, OR-13
+(c)) in the app; `tom_pdf_pdfium`'s build hook bundles PDFium into the app
+(`libpdfium.so` on Android, `pdfium.framework` on iOS). A link inside a PDF
+opens in the platform's handler.
+
 ## Building
 
-- **iOS** (iPhone and iPad, iOS 16 and later): signed for development with
-  the Apple development team `76GL2352WM`; `flutter run -d <simulator or
-  device>`.
+- **iOS** (iPhone and iPad, iOS 17 and later — the PDFium build is made for
+  17): signed for development with the Apple development team `76GL2352WM`;
+  `flutter run -d <simulator or device>`.
 - **Android** (phones and tablets, Android 8.0, API 26, and later): a release
   build is signed with the key in `~/.tom/android/tom_webwork_mobile.jks`,
   named by `~/.tom/android/tom_webwork_mobile.properties` (`storeFile`,
@@ -66,12 +88,15 @@ it is the app's own storage.
 The device tests run on a simulator, an emulator or a device:
 
 ```bash
-flutter test integration_test/mobile_documents_test.dart -d <device>
+flutter test integration_test -d <device>
 ```
 
-They mint the settings key into the platform keystore and open it again, and
-open, edit and save a bundle and a KDBX document in the documents folder; with
-`--dart-define=GITHUB_TEST_TOKEN=... --dart-define=TOM_LIVE=1` also on GitHub.
+`mobile_documents_test.dart` mints the settings key into the platform keystore
+and opens it again, and opens, edits and saves a bundle and a KDBX document in
+the documents folder; with `--dart-define=GITHUB_TEST_TOKEN=...
+--dart-define=TOM_LIVE=1` also on GitHub. `phone_files_test.dart` opens a PDF
+section in PDFium, hands files to the device's apps and takes a changed copy
+back into its section.
 
 ## Entry point
 

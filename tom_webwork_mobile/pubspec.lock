@@ -270,18 +270,18 @@ packages:
     dependency: transitive
     description:
       name: dcli_core
-      sha256: "9739cb2f85df836f52c310f04a8669ce1aed2e82d6fc508735bbbb72b227d439"
+      sha256: "7cf059d6697549292051f87ab4a7eadc92319eb18a96ded45e33d75af90487e8"
       url: "https://pub.dev"
     source: hosted
-    version: "10.4.0"
+    version: "10.4.1"
   dcli_terminal:
     dependency: transitive
     description:
       name: dcli_terminal
-      sha256: "405054d77243e8f34e3abe80032f4039ca1bb6148bbddad29d087728b82c423d"
+      sha256: f5aefcb4e12b99d4aee66d4e620805392f0bb76379dffa1e3f16f48967c8b429
       url: "https://pub.dev"
     source: hosted
-    version: "10.4.0"
+    version: "10.4.1"
   device_info_plus:
     dependency: transitive
     description:
@@ -1405,7 +1405,7 @@ packages:
     source: path
     version: "0.4.0"
   tom_file_session:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../tom_ai/modules/tom_file_session"
       relative: true
@@ -1456,6 +1456,13 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  tom_forge_pdf_pdfium:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules_forge/tom_forge_pdf_pdfium"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_shared_ui:
     dependency: transitive
     description:
@@ -1531,6 +1538,20 @@ packages:
       relative: true
     source: path
     version: "0.8.0"
+  tom_pdf_editor:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_pdf_editor"
+      relative: true
+    source: path
+    version: "0.3.0"
+  tom_pdf_pdfium:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_pdf_pdfium"
+      relative: true
+    source: path
+    version: "0.4.0"
   tom_query:
     dependency: transitive
     description:
@@ -1877,7 +1898,7 @@ packages:
     source: hosted
     version: "3.1.7"
   uuid:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: uuid
       sha256: "83dbef912bd344d484f1fabbde8e38e83c81b1a78d77f15d22017325e12ba013"
@@ -1920,10 +1941,10 @@ packages:
     dependency: transitive
     description:
       name: vector_math
-      sha256: "92b9910f66ed1057fd4da7b040ae7c74cafacf885bdc81be496928d5049b032d"
+      sha256: fa49e1674cb84acb900141714e6c6e1f9ae099827c24d141430ff6819db4e1bc
       url: "https://pub.dev"
     source: hosted
-    version: "2.4.3"
+    version: "2.4.4"
   vm_service:
     dependency: transitive
     description:

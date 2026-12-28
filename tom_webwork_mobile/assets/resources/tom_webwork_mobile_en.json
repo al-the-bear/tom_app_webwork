@@ -10,8 +10,14 @@
       "wrongKindMessage": {
         "text": "\"${name}\" is not a ${kinds} file."
       },
-      "openExternallyMessage": {
-        "text": "Opening a file in another app is not offered on this device yet; use Save as to put it in Webwork's folder, where the Files app reaches it."
+      "anotherAppTitleText": {
+        "label": "Open ${name} in"
+      },
+      "takeBackLabelText": {
+        "label": "The changed copy of ${name}"
+      },
+      "noAppMessage": {
+        "text": "No app on this device opens ${name}; use Save as to put it in Webwork's folder, where the Files app reaches it."
       }
     },
     "sandbox": {
@@ -2540,6 +2546,358 @@
       },
       "applyButton": {
         "label": "Import"
+      }
+    }
+  },
+  "tom_forge_pdf_pdfium": {
+    "module": {
+      "nameText": {
+        "label": "PDF editor (PDFium)"
+      }
+    },
+    "editors": {
+      "pdfPdfiumEditor": {
+        "title": "PDF editor (PDFium)",
+        "description": "Native rendering, annotations and forms"
+      }
+    }
+  },
+  "tom_pdf_editor": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "saveAsCopyButton": {
+        "label": "Save as copy"
+      }
+    },
+    "readOnly": {
+      "notWritableMessage": {
+        "text": "Read-only: the file cannot be written."
+      },
+      "hostAskedMessage": {
+        "text": "Read-only."
+      },
+      "notPermittedMessage": {
+        "text": "Read-only: you may not change this document."
+      }
+    },
+    "encrypted": {
+      "encryptedMessage": {
+        "text": "Encrypted: view only — annotations and form filling are not available."
+      },
+      "saveCopyButton": {
+        "label": "Save as copy…"
+      },
+      "unencryptedCopyDialog": {
+        "title": "Save an unencrypted copy?"
+      },
+      "unencryptedCopyText": {
+        "label": "The copy is not encrypted: anyone who has the file can open it without the password, and its restrictions no longer apply. The original stays as it is."
+      },
+      "saveUnencryptedButton": {
+        "label": "Save unencrypted copy"
+      }
+    },
+    "conflict": {
+      "deletedMessage": {
+        "text": "The file was deleted on disk since it was opened."
+      },
+      "changedMessage": {
+        "text": "The file changed on disk since it was opened."
+      },
+      "keepMineButton": {
+        "label": "Keep mine"
+      },
+      "keepMineDialog": {
+        "title": "Keep mine?"
+      },
+      "rewriteText": {
+        "label": "The file will be written again from this document."
+      },
+      "loseChangesText": {
+        "label": "The changes made to the file on disk will be lost."
+      },
+      "confirmKeepMineButton": {
+        "label": "Keep mine"
+      },
+      "takeTheirsButton": {
+        "label": "Take theirs"
+      }
+    },
+    "deleted": {
+      "deletedMessage": {
+        "text": "This file was deleted on disk. Saving recreates it."
+      }
+    },
+    "toolbar": {
+      "pagesMessage": {
+        "one": "${count} page",
+        "other": "${count} pages"
+      },
+      "zoomOutIconButton": {
+        "tooltip": "Zoom out"
+      },
+      "zoomText": {
+        "label": "${zoom} %"
+      },
+      "zoomInIconButton": {
+        "tooltip": "Zoom in"
+      },
+      "fitWidthButton": {
+        "label": "Fit width"
+      },
+      "fitPageButton": {
+        "label": "Fit page"
+      },
+      "findIconButton": {
+        "tooltip": "Find"
+      }
+    },
+    "annotation": {
+      "selectIconButton": {
+        "tooltip": "Select (V)"
+      },
+      "highlightIconButton": {
+        "tooltip": "Highlight (H)"
+      },
+      "noteIconButton": {
+        "tooltip": "Note (N)"
+      },
+      "inkIconButton": {
+        "tooltip": "Ink (I)"
+      },
+      "unavailableMessage": {
+        "text": "Annotations are not available"
+      },
+      "editNoteIconButton": {
+        "tooltip": "Edit note"
+      },
+      "deleteIconButton": {
+        "tooltip": "Delete (⌫)"
+      },
+      "undoIconButton": {
+        "tooltip": "Undo"
+      },
+      "undoLabelMessage": {
+        "text": "Undo ${label}"
+      },
+      "redoIconButton": {
+        "tooltip": "Redo"
+      }
+    },
+    "find": {
+      "findSearchField": {
+        "hint": "Find"
+      },
+      "noMatchesText": {
+        "label": "none"
+      },
+      "matchCountText": {
+        "label": "${current} / ${total}"
+      },
+      "searchingMatchCountText": {
+        "label": "${current} / ${total}…"
+      },
+      "matchCaseTooltip": {
+        "tooltip": "Match case"
+      },
+      "matchCaseText": {
+        "label": "Aa"
+      },
+      "wholeWordTooltip": {
+        "tooltip": "Whole word"
+      },
+      "wholeWordText": {
+        "label": "W"
+      },
+      "previousIconButton": {
+        "tooltip": "Previous"
+      },
+      "nextIconButton": {
+        "tooltip": "Next"
+      },
+      "closeIconButton": {
+        "tooltip": "Close"
+      }
+    },
+    "pages": {
+      "pagesButton": {
+        "label": "Pages"
+      },
+      "outlineButton": {
+        "label": "Outline"
+      }
+    },
+    "note": {
+      "newNoteDialog": {
+        "title": "New note"
+      },
+      "editNoteDialog": {
+        "title": "Edit note"
+      },
+      "okButton": {
+        "label": "OK"
+      }
+    },
+    "password": {
+      "protectedText": {
+        "label": "${name} is protected by a password."
+      },
+      "wrongPasswordText": {
+        "label": "The password was wrong (attempt ${attempt} of ${attempts})."
+      },
+      "passwordField": {
+        "label": "Password"
+      },
+      "openButton": {
+        "label": "Open"
+      }
+    },
+    "failure": {
+      "engineFailedMessage": {
+        "text": "The PDF engine did not start: ${error}"
+      },
+      "notFoundMessage": {
+        "text": "the file does not exist"
+      },
+      "wrongPasswordMessage": {
+        "text": "could not open: the password was wrong three times"
+      },
+      "noPasswordMessage": {
+        "text": "could not open: no password given"
+      },
+      "fileErrorMessage": {
+        "text": "could not open: the file was not found or could not be read"
+      },
+      "formatErrorMessage": {
+        "text": "could not open: not a PDF, or damaged"
+      },
+      "passwordErrorMessage": {
+        "text": "could not open: password required or incorrect"
+      },
+      "securityErrorMessage": {
+        "text": "could not open: unsupported security scheme"
+      },
+      "unknownErrorMessage": {
+        "text": "could not open: the engine could not read the file"
+      },
+      "keepsChangingMessage": {
+        "text": "the file keeps changing while it opens"
+      },
+      "closedText": {
+        "label": "The document is closed."
+      },
+      "tryAgainButton": {
+        "label": "Try again"
+      }
+    },
+    "notice": {
+      "xfaMessage": {
+        "text": "This PDF uses XFA forms, which are not shown."
+      },
+      "encryptedMessage": {
+        "text": "This PDF is encrypted: annotations and form filling are not available."
+      },
+      "noAnnotationsMessage": {
+        "text": "This PDF does not allow annotations."
+      },
+      "noCopyMessage": {
+        "text": "This PDF does not allow copying its text."
+      },
+      "noTextLayerMessage": {
+        "text": "This PDF has no text layer (scanned) — search and selection are not available."
+      },
+      "noSearchMessage": {
+        "text": "This PDF has no text layer (scanned) — search is not available."
+      },
+      "unmappedMessage": {
+        "one": "Some text could not be copied (${count} character without a text mapping).",
+        "other": "Some text could not be copied (${count} characters without a text mapping)."
+      },
+      "readOnlyMessage": {
+        "text": "This document is read-only: use Save as copy."
+      },
+      "saveFailedMessage": {
+        "text": "Could not save: ${error}"
+      },
+      "temporaryChangedMessage": {
+        "text": "the temporary file changed"
+      },
+      "copyFailedMessage": {
+        "text": "Could not save a copy: ${error}"
+      },
+      "savedAsMessage": {
+        "text": "Saved as ${name}"
+      },
+      "savedUnencryptedMessage": {
+        "text": "Saved an unencrypted copy as ${name}"
+      },
+      "deletedMessage": {
+        "text": "${name} was deleted on disk."
+      },
+      "reloadedMessage": {
+        "text": "${name} changed on disk and was reloaded."
+      },
+      "radioStaysMessage": {
+        "text": "The radio group stays on its choice: a PDF form cannot go back to no choice."
+      }
+    },
+    "history": {
+      "highlightMessage": {
+        "text": "Highlight"
+      },
+      "noteMessage": {
+        "text": "Note"
+      },
+      "inkMessage": {
+        "text": "Ink"
+      },
+      "moveMessage": {
+        "text": "Move"
+      },
+      "resizeMessage": {
+        "text": "Resize"
+      },
+      "colorMessage": {
+        "text": "Color"
+      },
+      "noteTextMessage": {
+        "text": "Note text"
+      },
+      "deleteMessage": {
+        "text": "Delete"
+      },
+      "checkboxMessage": {
+        "text": "Checkbox"
+      },
+      "radioButtonMessage": {
+        "text": "Radio button"
+      },
+      "textFieldMessage": {
+        "text": "Text field"
+      }
+    }
+  },
+  "tom_pdf_pdfium": {
+    "engine": {
+      "foundMessage": {
+        "text": "PDFium ${tag} at ${path}"
+      },
+      "notFoundMessage": {
+        "text": "PDFium not found"
+      },
+      "notFoundAtMessage": {
+        "text": "PDFium not found at ${path}"
+      },
+      "versionMismatchMessage": {
+        "text": "PDFium version mismatch: ${path} is ${tag}, this editor was built for ${expected}"
+      },
+      "unknownReleaseMessage": {
+        "text": "PDFium version mismatch: ${path} is of an unknown release, this editor was built for ${expected}"
       }
     }
   },
@@ -6977,6 +7335,24 @@
       "openExternallyButton": {
         "label": "Open externally"
       },
+      "openInAnotherAppButton": {
+        "label": "Open in another app"
+      },
+      "takeBackButton": {
+        "label": "Take back a changed copy…"
+      },
+      "anotherAppText": {
+        "label": "Edit it in another app on this device: when it saves the file, the changed file comes back into this section. An app that saves a copy elsewhere: take the copy back."
+      },
+      "returnedSavedText": {
+        "label": "The changed ${name} was saved into its section."
+      },
+      "returnedReadOnlyText": {
+        "label": "The changed ${name} was not taken in: the document is read-only."
+      },
+      "returnedFailedText": {
+        "label": "The changed ${name} could not be taken in: ${reason}"
+      },
       "saveAsButton": {
         "label": "Save as…"
       },
@@ -7000,6 +7376,12 @@
       },
       "openWithDialog": {
         "title": "Open with"
+      },
+      "addFilePickText": {
+        "label": "Add a file"
+      },
+      "addFileNoPickerText": {
+        "label": "This build cannot pick files."
       }
     },
     "drop": {
@@ -7546,6 +7928,9 @@
       },
       "deleteContactAction": {
         "label": "Delete contact"
+      },
+      "addFileAction": {
+        "label": "Add a file…"
       }
     },
     "tabs": {

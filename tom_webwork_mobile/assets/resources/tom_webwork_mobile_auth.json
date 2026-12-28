@@ -1009,6 +1009,145 @@
         }
       }
     },
+    "tom_forge_pdf_pdfium": {
+      "editors": {
+        "pdfPdfiumEditor": {}
+      }
+    },
+    "tom_pdf_editor": {
+      "common": {
+        "cancelButton": {},
+        "saveAsCopyButton": {
+          "tags": [
+            "export"
+          ]
+        }
+      },
+      "editor": {
+        "pdfEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "encrypted": {
+        "saveCopyButton": {
+          "tags": [
+            "export"
+          ]
+        },
+        "unencryptedCopyDialog": {},
+        "saveUnencryptedButton": {
+          "tags": [
+            "export"
+          ]
+        }
+      },
+      "conflict": {
+        "keepMineButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "keepMineDialog": {},
+        "confirmKeepMineButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "takeTheirsButton": {
+          "tags": [
+            "destructive"
+          ]
+        }
+      },
+      "toolbar": {
+        "zoomOutIconButton": {},
+        "zoomInIconButton": {},
+        "fitWidthButton": {},
+        "fitPageButton": {},
+        "findIconButton": {}
+      },
+      "annotation": {
+        "selectIconButton": {},
+        "highlightIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "noteIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "inkIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "colorButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "editNoteIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteIconButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "undoIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "redoIconButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "find": {
+        "findSearchField": {},
+        "matchCaseCheckbox": {},
+        "wholeWordCheckbox": {},
+        "previousIconButton": {},
+        "nextIconButton": {},
+        "closeIconButton": {}
+      },
+      "pages": {
+        "pagesButton": {},
+        "outlineButton": {}
+      },
+      "note": {
+        "newNoteDialog": {},
+        "editNoteDialog": {},
+        "noteField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "okButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "password": {
+        "passwordField": {},
+        "openButton": {}
+      },
+      "failure": {
+        "tryAgainButton": {}
+      }
+    },
     "tom_rich_text_editor": {
       "editor": {
         "tags": [
@@ -2303,6 +2442,17 @@
             "external"
           ]
         },
+        "openInAnotherAppButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "takeBackButton": {
+          "tags": [
+            "external",
+            "edit"
+          ]
+        },
         "saveAsButton": {
           "tags": [
             "external"
@@ -2491,6 +2641,11 @@
           ]
         },
         "newSectionAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addFileAction": {
           "tags": [
             "edit"
           ]

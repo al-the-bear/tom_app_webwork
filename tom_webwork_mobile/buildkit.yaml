@@ -60,6 +60,14 @@ tom-resources:
     # by tom_webwork_ui's contacts section under its package name.
     - scope: tom_contacts_ui
       package: tom_contacts_ui
+    # The PDF adapter a document's PDF file sections open in (07_woneb18,
+    # OR-13 (c)), under its package's name, and the components it hosts.
+    - scope: tom_forge_pdf_pdfium
+      package: tom_forge_pdf_pdfium
+    - scope: tom_pdf_editor
+      package: tom_pdf_editor
+    - scope: tom_pdf_pdfium
+      package: tom_pdf_pdfium
     # The rich-text editor and its tool bar (the shell's formatting group),
     # constructed by tom_webwork_documents and tom_webwork_ui under its
     # package name.
@@ -94,7 +102,8 @@ tom-resources:
       package: tom_host_ui
     # The office editor's password types reach this application through
     # tom_webwork_desktop's password host; a phone shows no office editor
-    # yet (07_woneb18), its texts are mounted as the graph has it.
+    # (an office file goes to another app, OR-12), its texts are mounted as
+    # the graph has it.
     - scope: tom_office_editor
       package: tom_office_editor
     # tom_file_editors' Markdown renderer, made in its package's scope

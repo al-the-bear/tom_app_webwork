@@ -17,6 +17,7 @@ import 'package:tom_host_ui/tom_host_ui.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'another_app.dart';
 import 'texts.dart';
 
 /// This application's own texts.
@@ -45,7 +46,15 @@ const _bundleExtension = '.webwork';
 /// ([root]) browsed in the app, the platform's document picker for files from
 /// elsewhere, the plain-text clipboard, and no print pipeline.
 class WebworkSandboxFiles implements WebworkHostFiles {
-  WebworkSandboxFiles({required this.root, required this.context});
+  WebworkSandboxFiles({
+    required this.root,
+    required this.context,
+    this.handover,
+  });
+
+  /// The copies handed to other apps; null where no app is reached (a test
+  /// of the browser).
+  final WebworkHandover? handover;
 
   /// The app's documents folder: every local document lives below it.
   final String root;
@@ -146,11 +155,17 @@ class WebworkSandboxFiles implements WebworkHostFiles {
     return path;
   }
 
-  /// Opening a file in another app is not offered on a phone or tablet yet;
-  /// *Save as* writes it to the app's folder, where the Files app reaches it.
+  /// Hands [file] to another app the user picks ([WebworkHandover]),
+  /// without taking a copy back (an attachment that is no file section).
   @override
   Future<void> openExternally(WebworkAttachmentFile file) async {
-    throw StateError(_texts.text('files.openExternallyMessage.text'));
+    final handover = this.handover;
+    if (handover == null) {
+      throw StateError(
+        _texts.text('files.noAppMessage.text', params: {'name': file.name}),
+      );
+    }
+    await handover.handOver(file);
   }
 
   @override
