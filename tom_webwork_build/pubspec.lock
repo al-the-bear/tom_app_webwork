@@ -297,14 +297,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.1"
-  json_schema:
-    dependency: transitive
-    description:
-      name: json_schema
-      sha256: "67a5c516a6eb0ba8adcdfcc7b9f84be10e72199cd64af06f2cc44faf43ae6af1"
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.2.3"
   lints:
     dependency: "direct dev"
     description:
@@ -433,22 +425,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.2.0"
-  quiver:
-    dependency: transitive
-    description:
-      name: quiver
-      sha256: ea0b925899e64ecdfbf9c7becb60d5b50e706ade44a85b2363be2a22d88117d2
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.2.2"
-  rfc_6901:
-    dependency: transitive
-    description:
-      name: rfc_6901
-      sha256: "6a43b1858dca2febaf93e15639aa6b0c49ccdfd7647775f15a499f872b018154"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.1"
   scope:
     dependency: transitive
     description:
@@ -613,10 +589,10 @@ packages:
     dependency: transitive
     description:
       name: tom_aibuild_base
-      sha256: "1fdc8002d76bacb91328d3d0f0fbe447f1f85915f73ce7cd9f5f11e6fa9b29b5"
+      sha256: f88a31f9d8a2c58d15bbe5893cf64de043f115429b3939398880e1a958d592bb
       url: "https://pub.dev"
     source: hosted
-    version: "0.41.0"
+    version: "0.42.0"
   tom_build_base:
     dependency: "direct main"
     description:
@@ -631,7 +607,7 @@ packages:
       path: "../../tom_ai/basics/tom_build_kit"
       relative: true
     source: path
-    version: "1.107.0"
+    version: "1.108.0"
   tom_d4rt:
     dependency: transitive
     description:
@@ -704,14 +680,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.9"
-  uri:
-    dependency: transitive
-    description:
-      name: uri
-      sha256: "889eea21e953187c6099802b7b4cf5219ba8f3518f604a1033064d45b1b8268a"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.0"
   uuid:
     dependency: transitive
     description:
