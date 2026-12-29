@@ -3209,6 +3209,20 @@
         "label": "Open"
       }
     },
+    "passwordOffer": {
+      "saveText": {
+        "label": "Save the password of ${name} in ${container}?"
+      },
+      "saveButton": {
+        "label": "Save"
+      },
+      "neverButton": {
+        "label": "Never for this file"
+      },
+      "notNowButton": {
+        "label": "Not now"
+      }
+    },
     "untested": {
       "untestedVersionText": {
         "label": "LibreOffice ${version} is newer than the tested ${tested}: it is used, but it has not been tested with this app."
@@ -9074,12 +9088,6 @@
         "clampedMessage": {
           "text": "Below the ${floor} s floor: polling every ${seconds} s."
         },
-        "plaintextMessage": {
-          "text": "${target}: plaintext bundle, anyone who can read the repository can read it. A .webwork.kdbx container is stored encrypted."
-        },
-        "plaintextAheadMessage": {
-          "text": "Sync encrypts nothing: for a plaintext bundle (.webwork, .webwork.zip), anyone who can read the repository can read it. A .webwork.kdbx container is stored encrypted."
-        },
         "relayMessage": {
           "text": "Relay account ${account} (configured elsewhere)."
         },
@@ -9091,6 +9099,9 @@
         },
         "availableSyncSwitch": {
           "label": "Available on this build"
+        },
+        "plaintextTargetMessage": {
+          "text": "${target} is a plaintext bundle: anyone who can read the repository can read it. A .webwork.kdbx container is stored encrypted."
         }
       },
       "webworkCollaborationPanel": {

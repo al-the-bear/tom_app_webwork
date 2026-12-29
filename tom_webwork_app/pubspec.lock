@@ -1745,6 +1745,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.2.1"
+  tom_local_service:
+    dependency: transitive
+    description:
+      name: tom_local_service
+      sha256: e31c254bb4db762f9f3f2e1815f561e22edff2e66a8585d613e2104253b9792d
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.0"
   tom_md_editor:
     dependency: "direct dev"
     description:
@@ -1773,6 +1781,13 @@ packages:
       relative: true
     source: path
     version: "0.8.0"
+  tom_office_secrets:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules/tom_office_secrets"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_pdf_editor:
     dependency: transitive
     description:
@@ -1825,6 +1840,14 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_secrets_client:
+    dependency: transitive
+    description:
+      name: tom_secrets_client
+      sha256: "61a4847e9dbe56576bbf77d8d609af92bb2fcf2015db1d1001fcc8f170d5db5a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.17"
   tom_sheet:
     dependency: transitive
     description:

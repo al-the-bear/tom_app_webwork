@@ -146,6 +146,10 @@ dependencies:
   # The kit's state store of this device (ForgeFileStateStore).
   tom_forge_kit:
     path: ../../tom_ai/modules_forge/tom_forge_kit
+  # The office editor's last password host, the Tom Secrets Manager
+  # (TomSecretsOfficePasswords, through tsm's office-credential-tsm).
+  tom_office_secrets:
+    path: ../../tom_ai/modules/tom_office_secrets
 
 dev_dependencies:
   # The shipped-summary check (test/shipped_summary_stamps_test.dart).

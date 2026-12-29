@@ -30,11 +30,13 @@ import 'package:tom_file_system/tom_file_system.dart' show TomFileSystem;
 import 'package:tom_forge_kit/tom_forge_kit.dart'
     show ForgeFileStateStore, ForgeKitModule;
 import 'package:tom_forge_office_lok/tom_forge_office_lok.dart'
-    show ForgeOfficeLokModule;
+    show ForgeOfficeLokModule, ForgeOfficePasswordHosts;
 import 'package:tom_forge_pdf_pdfium/tom_forge_pdf_pdfium.dart'
     show ForgePdfiumModule;
 import 'package:tom_forge_pdf_pdfjs/tom_forge_pdf_pdfjs.dart'
     show ForgePdfJsModule;
+import 'package:tom_office_secrets/tom_office_secrets.dart'
+    show TomSecretsOfficeNeverStore, TomSecretsOfficePasswords;
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_file_drop/tom_webwork_file_drop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -1142,16 +1144,15 @@ class _WebworkAppState extends State<WebworkApp> {
 
 /// The kit modules of the desktop application (07_woneb11; WF-1, WF-2):
 /// Forge's LibreOfficeKit, PDFium and pdf.js adapters, each constructed under
-/// its package's name, with Webwork's storage hook; the office editor asks
-/// [app]'s KDBX documents for the passwords of their protected files and
-/// remembers them there (07_woneb17).
+/// its package's name, with Webwork's storage hook; the office editor's
+/// passwords are [webworkDesktopOfficePasswords].
 List<ForgeKitModule> webworkDesktopKitModules(WebworkAppState app) => [
   webworkInPackageScope(
     'tom_forge_office_lok',
     () => ForgeOfficeLokModule(
       openExternal: webworkDesktopOpenUri,
       storageOf: webworkKitStorageOf,
-      passwords: WebworkOfficePasswordHost(() => app),
+      passwords: webworkDesktopOfficePasswords(app),
     ),
   ),
   webworkInPackageScope(
@@ -1169,6 +1170,64 @@ List<ForgeKitModule> webworkDesktopKitModules(WebworkAppState app) => [
     ),
   ),
 ];
+
+/// The office editor's password hosts of the desktop application, asked in
+/// this order (webwork wwtsm3): [app]'s KDBX documents first, which keep the
+/// passwords of their protected file sections (07_woneb17), then the Tom
+/// Secrets Manager last, for every other protected file (a Workspace root's,
+/// a YAML bundle's section): it fills a password the manager holds and
+/// offers to save a typed one after the open. A file's bytes are read from
+/// the kit's file system, the files the user answered *Never for this file*
+/// for are kept in the kit's state store ([WebworkKitOfficeNeverStore]).
+/// [tsmExecutable] and [environment] default to this machine's install and
+/// this process's (tests give their own).
+ForgeOfficePasswordHosts webworkDesktopOfficePasswords(
+  WebworkAppState app, {
+  String? tsmExecutable,
+  Map<String, String>? environment,
+}) => ForgeOfficePasswordHosts([
+  WebworkOfficePasswordHost(() => app),
+  TomSecretsOfficePasswords(
+    bytesOf: (document) async {
+      try {
+        return (await app.kitApi.fileSystem.read(Uri.parse(document))).bytes;
+      } on Object {
+        return null;
+      }
+    },
+    neverStore: WebworkKitOfficeNeverStore(app),
+    tsmExecutable: tsmExecutable,
+    environment: environment,
+  ),
+]);
+
+/// The office files the user answered *Never for this file* for, as the Tom
+/// Secrets Manager's host names them, kept in [app]'s kit state store (this
+/// device's, never synced) under [key].
+class WebworkKitOfficeNeverStore implements TomSecretsOfficeNeverStore {
+  /// The never list in [app]'s kit state store.
+  WebworkKitOfficeNeverStore(this.app);
+
+  /// The session whose kit keeps the list.
+  final WebworkAppState app;
+
+  /// The state store's key.
+  static const key = 'office.secrets.never';
+
+  @override
+  Future<Set<String>> read() async {
+    final stored = await app.kitApi.stateStore.read(key);
+    return {
+      if (stored is List)
+        for (final entry in stored)
+          if (entry is String) entry,
+    };
+  }
+
+  @override
+  Future<void> write(Set<String> keys) =>
+      app.kitApi.stateStore.write(key, [...keys]..sort());
+}
 
 /// Where a file of the kit's file system is stored, for the office and PDF
 /// editors: the mount of Webwork's joined file system that holds it (a local

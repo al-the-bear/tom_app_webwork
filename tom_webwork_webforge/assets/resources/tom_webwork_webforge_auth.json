@@ -2008,6 +2008,15 @@
           ]
         }
       },
+      "passwordOffer": {
+        "saveButton": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "neverButton": {},
+        "notNowButton": {}
+      },
       "untested": {
         "dismissButton": {}
       },
