@@ -1666,10 +1666,10 @@ packages:
     dependency: transitive
     description:
       name: tom_build_base
-      sha256: "4255f69a26d47ffe098a6dd8729254e15d1230800de1c4606b8c30c669e3f56b"
+      sha256: fbeabb86d38688b1179eec658c531a5311935af1091114abe406b3c2be890cd1
       url: "https://pub.dev"
     source: hosted
-    version: "2.82.0"
+    version: "2.83.0"
   tom_calendar_model:
     dependency: transitive
     description:
@@ -2252,7 +2252,14 @@ packages:
       path: "../../tom_ai/modules/tom_office_editor"
       relative: true
     source: path
-    version: "0.11.0"
+    version: "0.11.1"
+  tom_office_passwords:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_office_passwords"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_office_protocol:
     dependency: transitive
     description:
@@ -2709,10 +2716,10 @@ packages:
     dependency: transitive
     description:
       name: url_launcher_android
-      sha256: b8073b1e5173d63afe1a18985a75896d72f759d3bc1817eb1ae8d26e8527cceb
+      sha256: "354293f20fde990bcab1781d316f25d9b288abe9d0f05eefc544cda9e9a383cc"
       url: "https://pub.dev"
     source: hosted
-    version: "6.3.35"
+    version: "6.3.36"
   url_launcher_ios:
     dependency: transitive
     description:
