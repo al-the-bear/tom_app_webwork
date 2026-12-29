@@ -46,7 +46,8 @@ built is a README edit in the same commit.
 
 The quest overview's per-package bullets follow the same rule, but they live in
 the AI-state layer, which nothing in this repository may read. They are checked
-by the container's `_bin/check_overview_packages.py`.
+by the container's `buildkit :check` rule `docs.api-names` (tom_webwork_core's
+`scopes:` entry of its `buildkit_master.yaml` names the overview as a document).
 
 ```bash
 dart test test/woneqrc10_readme_claims_test.dart   # from tom_webwork_core
