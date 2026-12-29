@@ -30,8 +30,9 @@ than accusing an innocent package — so `FROZENLOCKS-2` skips below five cached
 `tom_*` packages instead of passing vacuously, and prints the cache size on
 every run.
 
-`_bin/check_frozen_locks.py app_webwork` at the workspace root asks the same
-question read-only from outside.
+`buildkit :locks --check --all --path app_webwork` from the workspace folder
+asks the question read-only from outside, judged against pub.dev instead of the
+cache.
 
 ## The sweep, when it goes red
 
