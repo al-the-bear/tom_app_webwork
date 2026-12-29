@@ -607,7 +607,7 @@ packages:
       path: "../../tom_ai/basics/tom_build_kit"
       relative: true
     source: path
-    version: "1.115.4"
+    version: "1.115.5"
   tom_d4rt:
     dependency: transitive
     description:
