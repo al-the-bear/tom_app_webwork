@@ -1796,10 +1796,10 @@ packages:
     dependency: transitive
     description:
       name: tom_d4rt
-      sha256: "9dc70a2f23b7bda02e822656d6be28239038354a7b7ee6cc288df5f0d6ef5cc3"
+      sha256: "6ece7a327f591f997f14c9c6dade8c268bcc2a5a0017d3ea7dcc72d28f1c3ec9"
       url: "https://pub.dev"
     source: hosted
-    version: "1.298.8"
+    version: "1.298.9"
   tom_d4rt_dcli:
     dependency: transitive
     description:
@@ -2252,7 +2252,7 @@ packages:
       path: "../../tom_ai/modules/tom_office_editor"
       relative: true
     source: path
-    version: "0.10.0"
+    version: "0.11.0"
   tom_office_protocol:
     dependency: transitive
     description:
@@ -2339,7 +2339,7 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.37.1"
+    version: "1.38.0"
   tom_som_dart_scripting:
     dependency: transitive
     description:
@@ -2353,7 +2353,7 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_v0"
       relative: true
     source: path
-    version: "1.28.0"
+    version: "1.29.0"
   tom_spec_engine:
     dependency: transitive
     description:

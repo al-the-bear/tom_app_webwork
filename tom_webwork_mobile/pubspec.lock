@@ -1537,7 +1537,7 @@ packages:
       path: "../../tom_ai/modules/tom_office_editor"
       relative: true
     source: path
-    version: "0.10.0"
+    version: "0.11.0"
   tom_office_protocol:
     dependency: transitive
     description:
