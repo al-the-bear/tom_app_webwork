@@ -1,5 +1,5 @@
 /// woneqrb4 — the desktop root wires the Node search into the standalone
-/// transport and the settings section (spec_ai_integration §2.3, §9).
+/// transport and the settings section (D13 §2.3, §9).
 ///
 /// The root's resolver is the one both get: it searches this machine as this
 /// process sees it, honours `ai.nodePath`, and writes what it found to the
