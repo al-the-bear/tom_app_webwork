@@ -1804,10 +1804,10 @@ packages:
     dependency: transitive
     description:
       name: tom_d4rt_dcli
-      sha256: "90c2fc4f1ebfd3dbc77efa045fec766b08c22bdadf444bd9f5be1fdf839f00ed"
+      sha256: "5a62c45fb26e73bb5dfe79a72f73fbd80851f1ea0f5d22ee424e2922ff25ea46"
       url: "https://pub.dev"
     source: hosted
-    version: "2.12.3"
+    version: "2.12.4"
   tom_d4rt_flutter:
     dependency: transitive
     description:
@@ -1856,10 +1856,10 @@ packages:
     dependency: transitive
     description:
       name: tom_doc_specs
-      sha256: bd78766f059158c93483765edccd494f320768207f60a3c38c0497b0a0365049
+      sha256: c95490289b46f9ed67c4f439db45135663ffbfb652b0dae7498ae87196fa978d
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.4"
+    version: "0.5.5"
   tom_document_format:
     dependency: transitive
     description:
@@ -2339,14 +2339,14 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.37.0"
+    version: "1.37.1"
   tom_som_dart_scripting:
     dependency: transitive
     description:
       path: "../../tom_ai/ai_build/tom_som_dart_scripting"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   tom_som_dart_v0:
     dependency: transitive
     description:
