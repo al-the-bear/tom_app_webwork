@@ -8441,6 +8441,96 @@
       }
     }
   },
+  "tom_forge_problems_view": {
+    "module": {
+      "nameText": {
+        "label": "Problems"
+      }
+    },
+    "views": {
+      "problemsGroupText": {
+        "label": "Problems"
+      },
+      "problemsView": {
+        "title": "Problems",
+        "empty": "No problems detected",
+        "allFilterChip": {
+          "label": "All (${count|number})"
+        },
+        "errorsFilterChip": {
+          "label": "Errors (${count|number})"
+        },
+        "warningsFilterChip": {
+          "label": "Warnings (${count|number})"
+        },
+        "infosFilterChip": {
+          "label": "Info (${count|number})"
+        },
+        "sourceFilterChip": {
+          "label": "${source} (${count|number})",
+          "tooltip": "Show or hide this source's problems"
+        },
+        "filterSearchField": {
+          "hint": "Filter problems..."
+        },
+        "useRegexIconButton": {
+          "tooltip": "Use regular expression"
+        },
+        "matchWordIconButton": {
+          "tooltip": "Match whole word"
+        },
+        "matchCaseIconButton": {
+          "tooltip": "Match case"
+        },
+        "truncatedText": {
+          "label": "Showing ${shown|number} of ${total|number} items. Use filters to narrow results."
+        },
+        "noSourceText": {
+          "label": "No source"
+        },
+        "copyMenuItem": {
+          "label": "Copy"
+        }
+      }
+    }
+  },
+  "tom_forge_output_view": {
+    "module": {
+      "nameText": {
+        "label": "Output"
+      }
+    },
+    "views": {
+      "outputGroupText": {
+        "label": "Output"
+      },
+      "outputView": {
+        "title": "Output",
+        "empty": "No output channels",
+        "channelSelect": {
+          "tooltip": "Output channel"
+        },
+        "autoScrollOnIconButton": {
+          "tooltip": "Auto-scroll: on"
+        },
+        "autoScrollOffIconButton": {
+          "tooltip": "Auto-scroll: off"
+        },
+        "clearIconButton": {
+          "tooltip": "Clear"
+        },
+        "copyIconButton": {
+          "tooltip": "Copy the whole channel"
+        },
+        "holdsFromText": {
+          "label": "Holds text from ${time}"
+        },
+        "holdsFromTrimmedText": {
+          "label": "Holds text from ${time}; older text was dropped"
+        }
+      }
+    }
+  },
   "tom_webwork_ui": {
     "attachment": {
       "typeText": {
@@ -10223,43 +10313,31 @@
       }
     },
     "problems": {
-      "emptyText": {
-        "label": "No problems in what is open"
-      },
-      "errorsChip": {
-        "label": "Errors ${count}"
-      },
-      "warningsChip": {
-        "label": "Warnings ${count}"
-      },
-      "infosChip": {
-        "label": "Info ${count}"
-      },
-      "documentPartsChip": {
+      "documentPartsSourceText": {
         "label": "Document parts"
       },
-      "referencesChip": {
+      "referencesSourceText": {
         "label": "References"
       },
-      "formulasChip": {
+      "formulasSourceText": {
         "label": "Formulas"
       },
-      "syncChip": {
+      "syncSourceText": {
         "label": "Sync"
       },
-      "annotationsChip": {
+      "annotationsSourceText": {
         "label": "Annotations"
       },
-      "scriptsChip": {
+      "scriptsSourceText": {
         "label": "Scripts"
       },
-      "todoFilesChip": {
+      "todoFilesSourceText": {
         "label": "Todo files"
       },
-      "itemsChip": {
+      "itemsSourceText": {
         "label": "Items"
       },
-      "datasetsChip": {
+      "datasetsSourceText": {
         "label": "Datasets"
       },
       "cellText": {
@@ -10323,18 +10401,11 @@
       }
     },
     "output": {
-      "channelSelect": {
-        "label": "Channel"
-      },
       "levelSelect": {
-        "label": "Level"
+        "tooltip": "Level"
       },
       "operationField": {
-        "label": "Operation",
         "hint": "Part of an operation's name"
-      },
-      "copyButton": {
-        "label": "Copy"
       },
       "scriptsOption": {
         "label": "Scripts"
@@ -10381,15 +10452,6 @@
       },
       "timedOutText": {
         "label": "timed out"
-      },
-      "holdsFromText": {
-        "label": "Holds text from ${time}"
-      },
-      "holdsFromTrimmedText": {
-        "label": "Holds text from ${time}; older text was dropped"
-      },
-      "emptyText": {
-        "label": "Nothing here yet"
       }
     },
     "account": {

@@ -1463,6 +1463,13 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  tom_forge_output_view:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules_forge/tom_forge_output_view"
+      relative: true
+    source: path
+    version: "0.3.0"
   tom_forge_pdf_pdfium:
     dependency: "direct main"
     description:
@@ -1470,6 +1477,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_forge_problems_view:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules_forge/tom_forge_problems_view"
+      relative: true
+    source: path
+    version: "0.3.0"
   tom_forge_shared_ui:
     dependency: transitive
     description:

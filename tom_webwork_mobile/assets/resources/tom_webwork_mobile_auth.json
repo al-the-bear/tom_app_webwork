@@ -2444,6 +2444,37 @@
         "itemSearchField": {}
       }
     },
+    "tom_forge_problems_view": {
+      "views": {
+        "problemsView": {
+          "allFilterChip": {},
+          "errorsFilterChip": {},
+          "warningsFilterChip": {},
+          "infosFilterChip": {},
+          "sourceFilterChip": {},
+          "filterSearchField": {},
+          "useRegexIconButton": {},
+          "matchWordIconButton": {},
+          "matchCaseIconButton": {},
+          "copyMenuItem": {}
+        }
+      }
+    },
+    "tom_forge_output_view": {
+      "views": {
+        "outputView": {
+          "channelSelect": {},
+          "autoScrollOnIconButton": {},
+          "autoScrollOffIconButton": {},
+          "clearIconButton": {
+            "tags": [
+              "destructive"
+            ]
+          },
+          "copyIconButton": {}
+        }
+      }
+    },
     "tom_webwork_ui": {
       "attachment": {
         "openExternallyButton": {
@@ -3157,25 +3188,9 @@
         "scriptsTab": {},
         "aiTab": {}
       },
-      "problems": {
-        "errorsChip": {},
-        "warningsChip": {},
-        "infosChip": {},
-        "documentPartsChip": {},
-        "referencesChip": {},
-        "formulasChip": {},
-        "syncChip": {},
-        "annotationsChip": {},
-        "scriptsChip": {},
-        "todoFilesChip": {},
-        "itemsChip": {},
-        "datasetsChip": {}
-      },
       "output": {
-        "channelSelect": {},
         "levelSelect": {},
-        "operationField": {},
-        "copyButton": {}
+        "operationField": {}
       },
       "items": {
         "allFieldsButton": {
