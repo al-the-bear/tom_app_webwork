@@ -3,8 +3,8 @@
 Webwork's continuous integration — complete, and driven by hand.
 
 License: BSD-3-Clause.
-Status: 0.4.1 — every stage runs on macOS; the Linux and Windows entry
-scripts exist and parse, and have not yet been run on a Linux or Windows host.
+Status: 0.4.1 — started through buildkit on every platform (*Starting it*);
+the runs on the Linux and Windows fleet hosts are listed below.
 
 ## Why it is shaped like this
 
@@ -33,25 +33,24 @@ and `:seams` resolves them only for the dependency-direction audit. A path
 written in this README as a package's (`tom_webwork_core/…`) is in whichever
 repository holds that package.
 
-## Entry scripts
+## Starting it
 
-| Script | Platform | What it does |
-| --- | --- | --- |
-| `ci.sh` | macOS, Linux | Finds the Flutter SDK's Dart (`FLUTTER_ROOT`, else `flutter` on `PATH`, else `dart` on `PATH`), runs `dart pub get` here when the lockfile is missing or older than the pubspec, then runs `bin/tom_webwork_build.dart` with the arguments it was given. Exits with the tool's exit code. |
-| `ci.ps1` | Windows (PowerShell) | The same as `ci.sh`, in PowerShell (`dart.bat` of the Flutter SDK). |
-| `ci.cmd` | Windows (cmd.exe) | Starts `ci.ps1` with the same arguments — under `pwsh` when installed, else Windows PowerShell — with `-ExecutionPolicy Bypass` for that one process. |
-| `bin/tom_webwork_build.dart` | any | The tool itself, on `tom_build_base`: parses the stage commands, `--help` and `--version`, runs the stages, prints the summary line. The scripts only locate Dart and start it. |
+The tool is `bin/tom_webwork_build.dart`, on `tom_build_base`: it parses the
+stage commands, `--help` and `--version`, runs the stages and prints the
+summary line. buildkit starts it: it is the `ci` program of this package's
+`buildkit.yaml`, compiled on first use into buildkit's tool cache and run in
+this folder, with the `dart` and `flutter` on the `PATH` (`FLUTTER_ROOT`
+first). The same command works on macOS, Linux and Windows.
 
 ```bash
-cd app_webwork/tom_webwork_build
-./ci.sh :all              # everything, in order, continuing past a red
-./ci.sh :test             # one stage
-./ci.sh :seams :shared    # several, in the order given, one summary
-./ci.sh --help            # the stages
+buildkit -p WWBUILD :tool ci -- :all              # everything, in order, continuing past a red
+buildkit -p WWBUILD :tool ci -- :test             # one stage
+buildkit -p WWBUILD :tool ci -- :seams :shared    # several, in the order given, one summary
+buildkit -p WWBUILD :tool ci -- --help            # the stages
 ```
 
-On Windows, `ci.cmd :all` or `.\ci.ps1 :all`. A stage name may be shortened
-to any unambiguous prefix (`:te` is `:test`).
+`buildkit ci` in this folder runs the `ci` pipeline, which is `:all`. A stage
+name may be shortened to any unambiguous prefix (`:te` is `:test`).
 
 ### On Windows: start from a short path
 
@@ -67,12 +66,12 @@ repository's relative path dependencies still resolve:
 # Git Bash
 cmd //c "subst T: C:\Code\al_the_bear\inhouse\second_wind\enterprise_flutter\tom_agent_container"
 cd /t/app_webwork/tom_webwork_build
-MSBUILDDISABLENODEREUSE=1 pwsh -NoProfile -ExecutionPolicy Bypass -File ci.ps1 :all
+MSBUILDDISABLENODEREUSE=1 buildkit -p WWBUILD :tool ci -- :all
 cmd //c "subst T: /D"
 ```
 
 `subst` holds for the logon session that made it. A run over SSH dies with
-the session, so on a host where nobody is logged on start the script from a
+the session, so on a host where nobody is logged on start the run from a
 one-shot scheduled task with the S4U logon type (`New-ScheduledTaskPrincipal
 -LogonType S4U`: it runs as the user, logged on or not, and needs no stored
 password; an `schtasks /create` task is "interactive only" and never starts
@@ -211,7 +210,8 @@ from a defect. So:
 2. Record it — in the todo or issue the work belongs to — with the run
    folder's path, the commit (`git rev-parse --short HEAD`), the host, and the
    excerpt. Keep the run folder until the finding is resolved.
-3. Then rerun the one package (`./ci.sh :test` runs them all; for one,
+3. Then rerun the one package (`buildkit -p WWBUILD :tool ci -- :test` runs
+   them all; for one,
    `flutter test` or `dart test` in that package, under the lock). A green
    rerun makes it an intermittent, which is still a finding; it does not make
    it nothing.

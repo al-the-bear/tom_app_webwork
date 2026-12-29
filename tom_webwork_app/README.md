@@ -439,8 +439,8 @@ writes a picture to `testlog/ui_flows/<flow>/<nn>_<step>.png` (gitignored),
 which is what a reviewer looks at.
 
 ```text
-tool/run_ui_flows.sh                 # all fourteen
-tool/run_ui_flows.sh WONETESTA6-2    # one flow, by its id
+testkit :test --profile ui-flows                                       # all fourteen
+testkit :test --profile ui-flows --test-args="--plain-name WONETESTA6-2"  # one flow, by its id
 ```
 
 They are widget tests, tagged `ui-flow`, and run headless as part of the
@@ -505,9 +505,11 @@ mechanisms: the print path writes the §8 HTML to a scratch file and hands it to
 the OS opener, and the clipboard places both §7 flavors in one act.
 `tom_webwork_desktop` binds the clipboard to this application's channel. What is this package's own is the native
 half of the clipboard on Linux and Windows — the runners answer the
-`tom_webwork_app/clipboard` channel — and `tool/clipboard_check/run.sh`, which
-exercises those runners inside containers so it never touches the clipboard of
-the machine it runs on:
+`tom_webwork_app/clipboard` channel — and the test profiles `clipboard-linux`
+and `clipboard-windows` (`testkit :test --profile clipboard-linux`; the
+container and its check in `tool/clipboard_check/`), which exercise those
+runners inside containers so they never touch the clipboard of the machine
+they run on:
 
 - *Linux* — against a real X server. Both flavors are read back by another
   program byte-identical, under `text/html` and `UTF8_STRING`; the runner lets

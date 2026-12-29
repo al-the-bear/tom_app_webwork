@@ -50,8 +50,8 @@ sections:
         command: docker
         required: false
         description: >-
-          The git-tier live suites' Gitea, and the clipboard and platform checks (tom_webwork_app's
-          tool/clipboard_check/run.sh, tom_webwork_workspace's tool/platform_check/run.sh: Linux in a container,
-          Windows under Wine).
+          The git-tier live suites' Gitea, and the clipboard and platform checks (tom_webwork_app's test profiles
+          clipboard-linux and clipboard-windows, tom_webwork_workspace's tool/platform_check/run.sh: Linux in a
+          container, Windows under Wine).
         obtain: Docker Desktop (macOS, Windows) or the distribution's docker engine.
         check: docker info --format '{{.ID}}'

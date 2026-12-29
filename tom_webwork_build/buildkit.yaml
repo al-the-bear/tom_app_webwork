@@ -2,3 +2,20 @@
 # buildkit configuration of tom_webwork_build
 
 project_id: WWBUILD
+
+# The CI, driven by hand: `buildkit -p WWBUILD :tool ci -- <stages>` runs
+# bin/tom_webwork_build.dart compiled (`:all`, `:test`, `:seams :shared`,
+# `--help`); `buildkit ci` in this folder runs every stage (`:all`). Nothing
+# schedules either (README.md, decided 2026-10-06).
+tools:
+  ci:
+    entry: bin/tom_webwork_build.dart
+    description: >-
+      Manually driven CI for app_webwork: analyze, test, audit and build
+      every package, strictly serially, keeping every log in testlog/.
+pipelines:
+  ci:
+    description: Every CI stage, in order, past any red (`:all`).
+    core:
+      - commands:
+          - buildkit :tool ci -- :all

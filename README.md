@@ -23,7 +23,7 @@ The applications and their tooling, here:
 | [`tom_webwork_app`](tom_webwork_app/) | The standalone **desktop** composition root — the shell over the local filesystem and GitHub | D3, D4 |
 | [`tom_webwork_web`](tom_webwork_web/) | The **browser** composition root — the same shell over GitHub and git on a server; a separate root rather than a flag, because every decision a root makes differs | D3 §5 |
 | [`tom_webwork_mobile`](tom_webwork_mobile/) | The **phone and tablet** composition root (iOS, Android) — the same shell over local storage in the app's documents folder, GitHub and git, with the settings key in the Keychain / Keystore; no AI, no Workspace browser, no script editor | D3 §5, D4 §1.1 |
-| [`tom_webwork_build`](tom_webwork_build/) | The **manually driven CI** — the stages that analyze, test, audit and build every package, strictly serially and keeping every log, started by a person with `ci.sh` (macOS, Linux) or `ci.ps1` / `ci.cmd` (Windows). Tooling: nothing shipped depends on it | conformance (how the gates are run) |
+| [`tom_webwork_build`](tom_webwork_build/) | The **manually driven CI** — the stages that analyze, test, audit and build every package, strictly serially and keeping every log, started by a person with `buildkit -p WWBUILD :tool ci -- :all` on every platform. Tooling: nothing shipped depends on it | conformance (how the gates are run) |
 | [`tom_webwork_webforge`](tom_webwork_webforge/) | **Webforge**, the desktop composition root — Tom Forge with all of its functionality and the Webwork full-screen application, switched by Forge's application switcher; desktop only, a project separate from `tom_webwork_app` | D37 §1.2 |
 
 The libraries, in `tom_forge_modules`:
@@ -75,7 +75,7 @@ job, by decision. The whole verification is one command, run by hand from the
 repository:
 
 ```bash
-cd tom_webwork_build && ./ci.sh :all      # Windows: ci.cmd :all
+buildkit -p WWBUILD :tool ci -- :all
 ```
 
 It analyzes and tests every Webwork package — the applications here and the

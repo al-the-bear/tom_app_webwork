@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_build_base/ci.dart';
 import 'package:tom_webwork_build/tom_webwork_build.dart';
+import 'package:yaml/yaml.dart';
 
 void main() {
   group('WONEQRC4 stages', () {
@@ -100,19 +101,21 @@ void main() {
       }
     });
 
-    test('WONEQRC4-19: each entry script exists and starts the same tool', () {
+    test('WONEQRC4-19: buildkit starts the tool: the `ci` program and the '
+        '`ci` pipeline of buildkit.yaml', () {
+      final config =
+          loadYaml(File('buildkit.yaml').readAsStringSync()) as YamlMap;
+      final ci = (config['tools'] as YamlMap)['ci'] as YamlMap;
+      expect(ci['entry'], 'bin/tom_webwork_build.dart');
+      final pipeline = (config['pipelines'] as YamlMap)['ci'] as YamlMap;
+      final commands = [
+        for (final step in pipeline['core'] as YamlList)
+          ...((step as YamlMap)['commands'] as YamlList),
+      ];
+      expect(commands, ['buildkit :tool ci -- :all']);
       for (final script in ['ci.sh', 'ci.ps1', 'ci.cmd']) {
-        expect(File(script).existsSync(), isTrue, reason: script);
+        expect(File(script).existsSync(), isFalse, reason: '$script retired');
       }
-      expect(
-        File('ci.sh').readAsStringSync(),
-        contains('bin/tom_webwork_build.dart'),
-      );
-      expect(
-        File('ci.ps1').readAsStringSync(),
-        contains('bin/tom_webwork_build.dart'),
-      );
-      expect(File('ci.cmd').readAsStringSync(), contains('ci.ps1'));
     });
   });
 }

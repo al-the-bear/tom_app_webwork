@@ -9,7 +9,7 @@ Two kinds of test look at what a user sees rather than at a model:
 Both live in `tom_webwork_app/test/`, because that is the one package that can
 name the real composition root and every content view. They carry the test tags
 `golden` and `ui-flow`. The manual CI runs them in its own stage:
-`tom_webwork_build/ci.sh :ui`, which runs on macOS only and leaves them out of
+`buildkit -p WWBUILD :tool ci -- :ui`, which runs on macOS only and leaves them out of
 `:test`. See [the build README](../tom_webwork_build/README.md).
 
 ## Rules for both

@@ -1,4 +1,4 @@
-/// `tom_webwork_build` — started by `ci.sh` / `ci.ps1` / `ci.cmd`.
+/// `tom_webwork_build` — started by `buildkit -p WWBUILD :tool ci -- <stages>`.
 ///
 /// ```bash
 /// dart run bin/tom_webwork_build.dart :all

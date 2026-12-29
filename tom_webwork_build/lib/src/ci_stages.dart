@@ -223,8 +223,12 @@ class WebworkCiStages {
             CiCommand(dart, [
               'run',
               'tom_build_kit:buildkit',
-              '-p',
+              // Scanned from core itself: started inside app_webwork, the
+              // scan of the workspace does not reach tom_ai/modules_forge.
+              '-s',
               core.directory,
+              '-p',
+              'tom_webwork_core',
               ':unreferenced',
             ], workingDirectory: workspace.buildPackageDir),
           ],

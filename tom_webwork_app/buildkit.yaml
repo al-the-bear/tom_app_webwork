@@ -221,3 +221,47 @@ tom-resources:
     # package's name.
     - scope: tom_forge_quest_view
       package: tom_forge_quest_view
+
+# Test runs beside the suite (`testkit :test --profile <name>`):
+test-profiles:
+  # The UI flow tests (test/ui_flows/, tag ui-flow); each writes a screenshot
+  # of every step to testlog/ui_flows/. One flow by its id:
+  # `testkit :test --profile ui-flows --test-args="--plain-name WONETESTA6-3"`.
+  ui-flows:
+    files: [test/ui_flows/**_test.dart]
+    tags: [ui-flow]
+  # The runners' clipboard code off the machines it ships on, inside a
+  # container, never on this machine's clipboard: on Linux against a real X
+  # server (GTK), and the Win32 code cross-compiled and run under Wine (Wine's
+  # clipboard, not Windows'). The Windows image is amd64: slow on an arm64
+  # host.
+  clipboard-linux:
+    platform:
+      os: linux
+      dockerfile: tool/clipboard_check/linux
+      mounts: {linux: /app/linux, tool/clipboard_check/linux: /platform}
+      command: sh /platform/check.sh
+  clipboard-windows:
+    platform:
+      os: windows
+      dockerfile: tool/clipboard_check/windows
+      mounts: {windows: /app/windows, tool/clipboard_check/windows: /platform}
+      command: sh /platform/check.sh
+
+# The release build (`buildkit :build --profile release`): `flutter build` for
+# this host, the standalone AI server's source beside the executable, then the
+# check that the build carries exactly that source (tool/package_app.dart over
+# package:tom_webwork_ai/packaging.dart). `release-verify` only checks a build
+# made before. The program: `buildkit -p <this project> :tool package-app --
+# [<platform>|--verify]`.
+tools:
+  package-app:
+    entry: tool/package_app.dart
+    description: Release build of the desktop application with the bundled AI server's source, and its check (`--verify`).
+build-profiles:
+  release:
+    description: The host's release build with the AI server's source, checked.
+    steps: ["buildkit :tool package-app"]
+  release-verify:
+    description: Checks that the existing release build carries exactly the AI server's source.
+    steps: ["buildkit :tool package-app -- --verify"]

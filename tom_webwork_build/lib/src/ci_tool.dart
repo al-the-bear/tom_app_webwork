@@ -22,10 +22,12 @@ final ToolDefinition webworkCiTool = ciToolDefinition(
   description:
       'Manually driven CI for app_webwork: analyze, test, audit and '
       'build every package, strictly serially, keeping every log. Started by '
-      'a person (ci.sh / ci.ps1 / ci.cmd); nothing schedules it.',
+      'a person (buildkit -p WWBUILD :tool ci -- <stages>); nothing schedules '
+      'it.',
   version: webworkCiVersion,
   stages: webworkCiStages,
   descriptions: webworkCiStageDescriptions,
+  examplePrefix: 'buildkit -p WWBUILD :tool ci --',
   helpFooter:
       'Logs: tom_webwork_build/testlog/<timestamp>/ — one per package '
       'and step, plus summary.txt. The last line of output is the summary.',
@@ -53,9 +55,12 @@ ToolRunner webworkCiRunner({
 );
 
 /// This package's directory, from the running script (`bin/…dart`), so the
-/// tool finds its repository wherever it is started from.
+/// tool finds its repository wherever it is started from. Compiled
+/// (`buildkit :tool ci`), the script is the executable in buildkit's tool
+/// cache, outside the repository: null, so the repository is found from the
+/// current directory.
 String? _packageDir() {
   final script = Platform.script;
-  if (!script.isScheme('file')) return null;
+  if (!script.isScheme('file') || !script.path.endsWith('.dart')) return null;
   return File.fromUri(script).parent.parent.path;
 }
