@@ -607,7 +607,7 @@ packages:
       path: "../../tom_ai/basics/tom_build_kit"
       relative: true
     source: path
-    version: "1.114.0"
+    version: "1.114.1"
   tom_d4rt:
     dependency: transitive
     description:
@@ -644,10 +644,10 @@ packages:
     dependency: transitive
     description:
       name: tom_som_dart_runtime
-      sha256: e08e6c961bd64e069c52c90408681b87e5d9a5aa3af62fa5cbf7ec3506a2636b
+      sha256: "2c3b4e789b8cc47d2043c36882cc0bb7fcb1b14d4cc74be24f520b0d15109476"
       url: "https://pub.dev"
     source: hosted
-    version: "1.36.0"
+    version: "1.37.1"
   tom_test_support:
     dependency: "direct dev"
     description:
