@@ -1390,6 +1390,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "10.4.7+tom.1"
+  tom_document_format:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_document_format"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_editors_shared:
     dependency: transitive
     description:

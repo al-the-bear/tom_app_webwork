@@ -1542,7 +1542,14 @@ packages:
       path: "../../tom_ai/ai_build/tom_doc_scanner"
       relative: true
     source: path
-    version: "0.3.2"
+    version: "0.3.3"
+  tom_document_format:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_document_format"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_editors_shared:
     dependency: transitive
     description:
