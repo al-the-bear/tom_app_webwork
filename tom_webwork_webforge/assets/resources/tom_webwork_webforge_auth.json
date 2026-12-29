@@ -5806,6 +5806,11 @@
         "openDocumentAction": {},
         "openBundleAction": {},
         "openSectionTabAction": {},
+        "exportMarkdownAction": {
+          "tags": [
+            "external"
+          ]
+        },
         "showConflictsAction": {},
         "printAction": {
           "tags": [
@@ -6460,7 +6465,27 @@
       },
       "editors": {
         "webworkEditor": {},
-        "webworkSectionEditor": {}
+        "webworkSectionEditor": {},
+        "webworkRichtextEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "webworkSpreadsheetEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "webworkKanbanEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "webworkContactsEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
       },
       "configuration": {
         "webworkPanel": {}

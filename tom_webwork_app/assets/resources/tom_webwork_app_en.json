@@ -8856,6 +8856,9 @@
       "openSectionTabAction": {
         "label": "Open section in its own tab"
       },
+      "exportMarkdownAction": {
+        "label": "Export Markdown (.md)"
+      },
       "showConflictsAction": {
         "label": "Show merge conflicts"
       },

@@ -13658,6 +13658,9 @@
       "openSectionTabAction": {
         "label": "Open section in its own tab"
       },
+      "exportMarkdownAction": {
+        "label": "Export Markdown (.md)"
+      },
       "showConflictsAction": {
         "label": "Show merge conflicts"
       },
@@ -15959,6 +15962,20 @@
       },
       "importICalendarText": {
         "label": "Import iCalendar"
+      }
+    },
+    "editors": {
+      "webworkRichtextEditor": {
+        "title": "Text (Webwork)"
+      },
+      "webworkSpreadsheetEditor": {
+        "title": "Spreadsheet (Webwork)"
+      },
+      "webworkKanbanEditor": {
+        "title": "Board (Webwork)"
+      },
+      "webworkContactsEditor": {
+        "title": "Contacts (Webwork)"
       }
     }
   },

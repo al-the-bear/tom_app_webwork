@@ -3454,6 +3454,11 @@
         "openDocumentAction": {},
         "openBundleAction": {},
         "openSectionTabAction": {},
+        "exportMarkdownAction": {
+          "tags": [
+            "external"
+          ]
+        },
         "showConflictsAction": {},
         "printAction": {
           "tags": [
