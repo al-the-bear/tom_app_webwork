@@ -74,6 +74,11 @@ void main() {
     final place = host.placeOf(uri)!;
     expect(place.headline, 'budget.ods');
     expect(place.container, 'plans.webwork.kdbx');
+    expect(
+      host.offersAfterOpen,
+      isFalse,
+      reason: 'the prompt offers to remember it in the document (wwtsm1)',
+    );
     expect(await host.passwordFor(uri, toModify: false), isNull);
 
     await host.remember(uri, password: 'secret', toModify: false);
@@ -87,6 +92,12 @@ void main() {
       await host.passwordFor(uri, toModify: false),
       'secret',
       reason: 'a password that did not fit stays until a new one replaces it',
+    );
+    await host.saved(uri);
+    expect(
+      await host.passwordFor(uri, toModify: false),
+      'secret',
+      reason: 'a save keeps the section\'s password',
     );
   });
 
