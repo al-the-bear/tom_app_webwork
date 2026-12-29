@@ -310,7 +310,7 @@ flutter build web --release
 pulls in `appflowy_editor`, `pluto_grid` and `table_calendar`, and a content
 view that stops linking for the browser shows up here rather than in a release
 nobody can cut. It is the `:web` stage of the manually driven CI
-(`tom_webwork_build/ci.sh :web`); `test/web_build_test.dart` runs the same
+(`buildkit -p WWBUILD :tool ci -- :web`); `test/web_build_test.dart` runs the same
 build when `flutter test` is run here on its own.
 
 ## Entry point
