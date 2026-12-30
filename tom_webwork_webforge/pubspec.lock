@@ -302,10 +302,10 @@ packages:
     dependency: transitive
     description:
       name: dcli_core
-      sha256: "7cf059d6697549292051f87ab4a7eadc92319eb18a96ded45e33d75af90487e8"
+      sha256: "71e1cfb6468acacbcb18c6bfa461d3f77f22e6f922f7262f88ae8ff88c62bf63"
       url: "https://pub.dev"
     source: hosted
-    version: "10.4.1"
+    version: "10.4.2"
   dcli_terminal:
     dependency: transitive
     description:
@@ -648,18 +648,18 @@ packages:
     dependency: transitive
     description:
       name: flutter_secure_storage
-      sha256: fe638107c5f69119156ada2db5a57734385fac3f64430bd7252a00d3ead2ca4b
+      sha256: d4e1fb6b2cb524868929e78dc0282fa000554b22060fb53789dc481c9fc95bb8
       url: "https://pub.dev"
     source: hosted
-    version: "10.3.4"
+    version: "11.2.0"
   flutter_secure_storage_darwin:
     dependency: transitive
     description:
       name: flutter_secure_storage_darwin
-      sha256: "82329fa5cdf343773b1b6897dea959105a29f092454259edff92f9f6637e8149"
+      sha256: a031ceac9b070e62ef183cd7f7d1a8798ebde402d5049f0fe6eb3a51bd797a21
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.2"
+    version: "0.4.3"
   flutter_secure_storage_linux:
     dependency: transitive
     description:
@@ -1581,7 +1581,7 @@ packages:
       path: "../../tom_ai/modules/tom_ai_trail_ui"
       relative: true
     source: path
-    version: "0.3.1"
+    version: "0.3.2"
   tom_analyzer_shared:
     dependency: "direct dev"
     description:
@@ -1783,7 +1783,7 @@ packages:
       path: "../../tom_ai/modules/tom_credentials_ui"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.2.1"
   tom_crypto:
     dependency: transitive
     description:
@@ -1880,7 +1880,7 @@ packages:
       path: "../../tom_ai/modules/tom_file_editors"
       relative: true
     source: path
-    version: "0.4.0"
+    version: "0.4.1"
   tom_file_session:
     dependency: transitive
     description:
@@ -1894,7 +1894,7 @@ packages:
       path: "../../tom_ai/modules/tom_file_session_ui"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.3.1"
   tom_file_system:
     dependency: transitive
     description:
@@ -2165,14 +2165,14 @@ packages:
       path: "../../tom_ai/modules/tom_highlight_js"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.2.1"
   tom_host_ui:
     dependency: "direct dev"
     description:
       path: "../../tom_ai/modules/tom_host_ui"
       relative: true
     source: path
-    version: "0.1.2"
+    version: "0.1.3"
   tom_kdbx_store:
     dependency: transitive
     description:
@@ -2197,6 +2197,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.2.1"
+  tom_local_service:
+    dependency: transitive
+    description:
+      name: tom_local_service
+      sha256: e31c254bb4db762f9f3f2e1815f561e22edff2e66a8585d613e2104253b9792d
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.0"
   tom_md_browser_editor:
     dependency: transitive
     description:
@@ -2267,6 +2275,13 @@ packages:
       relative: true
     source: path
     version: "0.8.0"
+  tom_office_secrets:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_office_secrets"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_office_zetaoffice:
     dependency: transitive
     description:
@@ -2326,6 +2341,14 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_secrets_client:
+    dependency: transitive
+    description:
+      name: tom_secrets_client
+      sha256: "61a4847e9dbe56576bbf77d8d609af92bb2fcf2015db1d1001fcc8f170d5db5a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.17"
   tom_sheet:
     dependency: transitive
     description:
@@ -2402,7 +2425,7 @@ packages:
       path: "../../tom_ai/modules/tom_sync_ui"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.2.1"
   tom_terminal_view:
     dependency: transitive
     description:
@@ -2424,7 +2447,7 @@ packages:
       path: "../../tom_ai/modules/tom_text_highlight"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.3.1"
   tom_todo_model:
     dependency: transitive
     description:
@@ -2454,7 +2477,7 @@ packages:
       path: "../../tom_ai/modules/tom_tool_installer_ui"
       relative: true
     source: path
-    version: "0.3.1"
+    version: "0.3.2"
   tom_ui_controls:
     dependency: transitive
     description:
@@ -2468,7 +2491,7 @@ packages:
       path: "../../tom_ai/modules/tom_ui_support"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.2.1"
   tom_undo:
     dependency: transitive
     description:
