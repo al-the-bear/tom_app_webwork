@@ -1762,6 +1762,429 @@
         "showDocumentButton": {}
       }
     },
+    "tom_forge_sheet_editor": {
+      "editors": {
+        "sheetEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "sheetDocumentEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "tom_sheet_ui": {
+        "grid": {
+          "sheetEditor": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "formula": {
+          "formulaField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "insertReferenceIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "openIconButton": {}
+        },
+        "commands": {
+          "copyMenuItem": {},
+          "pasteMenuItem": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "fillDownMenuItem": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "fillRightMenuItem": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "clearMenuItem": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "clearRangeMenuItem": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "insertRowAboveMenuItem": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "insertRowBelowMenuItem": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "deleteRowMenuItem": {
+            "tags": [
+              "edit",
+              "destructive"
+            ]
+          },
+          "insertColumnLeftMenuItem": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "insertColumnRightMenuItem": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "deleteColumnMenuItem": {
+            "tags": [
+              "edit",
+              "destructive"
+            ]
+          },
+          "showAsDartMenuItem": {}
+        },
+        "asDart": {
+          "dartDialog": {},
+          "copyButton": {},
+          "closeButton": {}
+        }
+      }
+    },
+    "tom_forge_contacts_editor": {
+      "editors": {
+        "contactsEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "contactsDocumentEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "tom_contacts_ui": {
+        "contactCard": {
+          "editIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "exportIconButton": {
+            "tags": [
+              "export"
+            ]
+          },
+          "deleteIconButton": {
+            "tags": [
+              "edit",
+              "destructive"
+            ]
+          }
+        },
+        "contactForm": {
+          "formattedNameField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "givenNameField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "familyNameField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "organisationField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "titleField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "roleField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "valueField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "typesField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "preferredIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "removeEntryIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "addEntryButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "addAddressButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "streetField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "localityField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "postalCodeField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "countryField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "birthdayField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "groupsField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "noteField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "saveButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "closeButton": {},
+          "cancelButton": {}
+        },
+        "contactList": {
+          "newIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "importIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "exportIconButton": {
+            "tags": [
+              "export"
+            ]
+          },
+          "allGroupsChip": {},
+          "groupChip": {}
+        },
+        "vcfImport": {
+          "reviewDialog": {},
+          "cancelButton": {},
+          "applyButton": {
+            "tags": [
+              "edit"
+            ]
+          }
+        }
+      }
+    },
+    "tom_forge_board_editor": {
+      "editors": {
+        "boardDocumentEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "tom_board_ui": {
+        "common": {
+          "cancelButton": {}
+        },
+        "board": {
+          "addColumnButton": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "column": {
+          "tags": [
+            "edit"
+          ],
+          "optionsSelect": {},
+          "renameMenuItem": {},
+          "pinMenuItem": {},
+          "conditionMenuItem": {},
+          "toConditionMenuItem": {},
+          "toManualMenuItem": {},
+          "deleteMenuItem": {},
+          "sourceOrderMenuItem": {},
+          "sortMenuItem": {}
+        },
+        "card": {
+          "moveMenuItem": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "moveCard": {
+          "moveDialog": {},
+          "columnOption": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "hereOption": {}
+        },
+        "columnName": {
+          "tags": [
+            "edit"
+          ],
+          "newColumnDialog": {},
+          "renameColumnDialog": {},
+          "nameField": {},
+          "okButton": {}
+        },
+        "deleteColumn": {
+          "deleteDialog": {},
+          "deleteButton": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "convertColumn": {
+          "tags": [
+            "edit"
+          ],
+          "toManualDialog": {},
+          "toConditionDialog": {},
+          "convertButton": {}
+        },
+        "condition": {
+          "tags": [
+            "edit"
+          ],
+          "conditionDialog": {},
+          "valueChip": {},
+          "valueField": {},
+          "anyDateChip": {},
+          "dateChip": {},
+          "windowChip": {},
+          "saveButton": {}
+        },
+        "pin": {
+          "pinDialog": {},
+          "filterSearchField": {},
+          "recordTile": {
+            "tags": [
+              "edit"
+            ]
+          }
+        }
+      }
+    },
+    "tom_forge_section_documents": {
+      "tom_credentials_ui": {
+        "common": {
+          "cancelButton": {}
+        },
+        "key": {
+          "keyDialog": {},
+          "unlockButton": {
+            "tags": [
+              "secret"
+            ]
+          }
+        },
+        "fields": {
+          "tags": [
+            "secret"
+          ],
+          "passphraseField": {},
+          "showPassphraseIconButton": {},
+          "hidePassphraseIconButton": {},
+          "clearKeyFileIconButton": {},
+          "chooseKeyFileButton": {},
+          "rememberCheckbox": {}
+        },
+        "step": {
+          "tags": [
+            "secret"
+          ],
+          "defaultKeyTile": {},
+          "ownKeyTile": {}
+        },
+        "token": {
+          "tags": [
+            "secret"
+          ],
+          "addTokenDialog": {},
+          "tokenDialog": {},
+          "rejectedTokenDialog": {},
+          "hostField": {},
+          "tokenField": {},
+          "accountField": {},
+          "useTokenButton": {}
+        },
+        "signIn": {
+          "tags": [
+            "secret"
+          ],
+          "signInButton": {},
+          "signedInButton": {},
+          "replaceMenuItem": {},
+          "signOutMenuItem": {
+            "tags": [
+              "destructive"
+            ]
+          }
+        }
+      }
+    },
     "tom_pdf_editor": {
       "common": {
         "cancelButton": {},

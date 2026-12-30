@@ -167,6 +167,25 @@ tom-resources:
       package: tom_forge_office_lok
     - scope: tom_forge_office_zetaoffice
       package: tom_forge_office_zetaoffice
+    # The sheet (.csv), contacts (.vcf) and board editor adapters Forge's
+    # suite composes, under their packages' names, the widgets each constructs
+    # below it, and the single-section documents module with its key dialog.
+    - scope: tom_forge_sheet_editor
+      package: tom_forge_sheet_editor
+    - scope: tom_forge_sheet_editor.tom_sheet_ui
+      package: tom_sheet_ui
+    - scope: tom_forge_contacts_editor
+      package: tom_forge_contacts_editor
+    - scope: tom_forge_contacts_editor.tom_contacts_ui
+      package: tom_contacts_ui
+    - scope: tom_forge_board_editor
+      package: tom_forge_board_editor
+    - scope: tom_forge_board_editor.tom_board_ui
+      package: tom_board_ui
+    - scope: tom_forge_section_documents
+      package: tom_forge_section_documents
+    - scope: tom_forge_section_documents.tom_credentials_ui
+      package: tom_credentials_ui
     # The PDF and office components the four adapters above host, and the
     # LibreOffice install help, each under its package's name at the root,
     # where they read their words when built outside a scope of theirs
