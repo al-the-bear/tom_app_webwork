@@ -1059,7 +1059,7 @@ packages:
     description:
       path: "."
       ref: "tom/8.1.0-row-heights"
-      resolved-ref: "17437d2dd5d44cb117d913c3a000e5426a546b58"
+      resolved-ref: "64943862f1edf50a607eccd346e03bb060a7ac3e"
       url: "https://github.com/al-the-bear/tom_pluto_grid.git"
     source: git
     version: "8.1.0"
