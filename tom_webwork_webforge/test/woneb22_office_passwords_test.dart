@@ -7,8 +7,8 @@
 /// module made with the same hosts (`officeLokModule`, as a host that builds
 /// its own does), on Forge's in-memory shell.
 ///
-/// - WP-1: the office module's passwords are the suite's hosts, and the
-///   Webwork session's host is among them;
+/// - WP-1: the office module's passwords are the suite's hosts: the Webwork
+///   session's host first, Forge's Tom Secrets Manager host last;
 /// - WP-2: a KDBX document's file section is named for the prompt (*Remember
 ///   in this document*), a password typed there is remembered in the
 ///   document, and the file then opens with it;
@@ -134,7 +134,10 @@ void main() {
     // WP-1
     expect(suite.officePasswords, same(hosts));
     expect(suite.officeLokModule.passwords, same(hosts));
-    expect(hosts.hosts, [webwork.officePasswords]);
+    // Webwork's host first, Forge's Tom Secrets Manager host last.
+    expect(hosts.hosts.first, same(webwork.officePasswords));
+    expect(hosts.hosts, hasLength(2));
+    expect(hosts.hosts.last, isA<TomSecretsOfficePasswords>());
 
     // WP-2
     const kdbx = '/plans.webwork.kdbx';
