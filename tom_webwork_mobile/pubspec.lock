@@ -1265,10 +1265,10 @@ packages:
     dependency: transitive
     description:
       name: tom_build_base
-      sha256: fbeabb86d38688b1179eec658c531a5311935af1091114abe406b3c2be890cd1
+      sha256: c1e680ac58d64d43e30322f4a459ca1a77b8d03a8739247f45586fa6925277a2
       url: "https://pub.dev"
     source: hosted
-    version: "2.83.0"
+    version: "2.84.0"
   tom_calendar_model:
     dependency: transitive
     description:
@@ -1316,10 +1316,10 @@ packages:
     dependency: transitive
     description:
       name: tom_core_kernel
-      sha256: "69f430e50e77445a0ce5db1c415c12d36c0e95537327e4817540fef99fe05a5b"
+      sha256: "56ddb10991e48a59ed27889a1c567186af77a32fd9b7304e05b7ab9090034589"
       url: "https://pub.dev"
     source: hosted
-    version: "1.27.0"
+    version: "1.28.0"
   tom_core_kernel_base:
     dependency: "direct main"
     description:
