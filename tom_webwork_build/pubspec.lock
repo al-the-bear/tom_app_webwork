@@ -644,10 +644,10 @@ packages:
     dependency: transitive
     description:
       name: tom_som_dart_runtime
-      sha256: c946200872d58492d16a39fe1d859514be84d03484f39e2523545eb610b4ca3a
+      sha256: c7993625368ca72c21e22764263facf525417fefcbf4a33baadb8a972d2a2f8b
       url: "https://pub.dev"
     source: hosted
-    version: "1.41.0"
+    version: "1.42.0"
   tom_test_support:
     dependency: "direct dev"
     description:
