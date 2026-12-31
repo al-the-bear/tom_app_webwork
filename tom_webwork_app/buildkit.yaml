@@ -253,6 +253,19 @@ test-profiles:
       dockerfile: tool/clipboard_check/windows
       mounts: {windows: /app/windows, tool/clipboard_check/windows: /platform}
       command: sh /platform/check.sh
+  # The Workspace browser on Linux (D36 §2.2, §3.4): tom_webwork_workspace's
+  # suite and this app's integration test WONETESTB15 under Xvfb, the GTK
+  # folder picker answered with xdotool (answer_picker.sh), a delete to the
+  # trash, a file written outside the app reaching the tree, every preset.
+  # The payload is the workspace package's; this app's closure covers both.
+  workspace-linux:
+    platform:
+      os: linux
+      dockerfile: ../../tom_ai/modules_forge/tom_webwork_workspace/tool/platform_check/linux
+      build-args: {FLUTTER_VERSION: "{flutter-version}"}
+      closure: true
+      mounts: {../../tom_ai/modules_forge/tom_webwork_workspace/tool/platform_check/linux: /platform}
+      command: bash /platform/check.sh
 
 # The release build (`buildkit :build --profile release`): `flutter build` for
 # this host, the standalone AI server's source beside the executable, then the
