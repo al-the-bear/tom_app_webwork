@@ -589,25 +589,25 @@ packages:
     dependency: transitive
     description:
       name: tom_aibuild_base
-      sha256: "96810b5e16d21838a546e486123fda8aa2fa5b0597981498e18d5739a9907b7c"
+      sha256: c65377b85334b6df0c10a38a6e8c5dc2ac1c204dcc15b04deea19c813c0460e7
       url: "https://pub.dev"
     source: hosted
-    version: "0.53.1"
+    version: "0.54.0"
   tom_build_base:
     dependency: "direct main"
     description:
       name: tom_build_base
-      sha256: fbeabb86d38688b1179eec658c531a5311935af1091114abe406b3c2be890cd1
+      sha256: c1e680ac58d64d43e30322f4a459ca1a77b8d03a8739247f45586fa6925277a2
       url: "https://pub.dev"
     source: hosted
-    version: "2.83.0"
+    version: "2.84.0"
   tom_build_kit:
     dependency: "direct dev"
     description:
       path: "../../tom_ai/basics/tom_build_kit"
       relative: true
     source: path
-    version: "1.118.0"
+    version: "1.119.0"
   tom_d4rt:
     dependency: transitive
     description:
@@ -644,10 +644,10 @@ packages:
     dependency: transitive
     description:
       name: tom_som_dart_runtime
-      sha256: e44df58df39f24fd7d4b799f16cd13ace49a65dfad367a542b414c920d62ca9a
+      sha256: c946200872d58492d16a39fe1d859514be84d03484f39e2523545eb610b4ca3a
       url: "https://pub.dev"
     source: hosted
-    version: "1.40.0"
+    version: "1.41.0"
   tom_test_support:
     dependency: "direct dev"
     description:
