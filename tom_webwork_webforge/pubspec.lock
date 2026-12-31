@@ -1615,10 +1615,10 @@ packages:
     dependency: "direct main"
     description:
       name: tom_basics
-      sha256: "912ef13b83593de3306f4697a1bd5a2809454b03ce3b07d16d00b1660330f4d2"
+      sha256: baa1e85fda92503c48b01cc7e916ca138b5840c69acab211df4e328168b9480d
       url: "https://pub.dev"
     source: hosted
-    version: "3.8.0"
+    version: "3.8.1"
   tom_basics_console:
     dependency: transitive
     description:
@@ -1749,10 +1749,10 @@ packages:
     dependency: transitive
     description:
       name: tom_core_secrets
-      sha256: c8cdf0d869f6450716628790812a8193fa1c5def67ef5798708e2bb6cfeb74f3
+      sha256: fb0cad770cb99d6f0bef9cdaf1511dba6f2fd9d2b099f32e56806388fea408a7
       url: "https://pub.dev"
     source: hosted
-    version: "1.3.0"
+    version: "1.4.0"
   tom_core_server:
     dependency: transitive
     description:
@@ -2480,10 +2480,10 @@ packages:
     dependency: transitive
     description:
       name: tom_todo_model
-      sha256: "770ce14fd3a4bb2d007f9d91634cada28106445fe80009eb1ae6b6529e7719ca"
+      sha256: "6b3b4b63571385943a0499ff23a2ee87d8e2a97e9dcb69d5638f5f55764ae67c"
       url: "https://pub.dev"
     source: hosted
-    version: "8.3.0"
+    version: "8.4.0"
   tom_todo_ui:
     dependency: "direct main"
     description:
