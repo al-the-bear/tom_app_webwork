@@ -589,10 +589,10 @@ packages:
     dependency: transitive
     description:
       name: tom_aibuild_base
-      sha256: "89fd45c9759554796cdd206c3a38de65daddd2a146ca948975254518f14be7df"
+      sha256: "05130fe53707ef52e04a190efd8c5c959af4fe63c38c86c8e8eff624176a5b09"
       url: "https://pub.dev"
     source: hosted
-    version: "0.65.2"
+    version: "0.65.3"
   tom_build_base:
     dependency: "direct main"
     description:
