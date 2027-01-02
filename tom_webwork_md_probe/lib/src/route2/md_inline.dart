@@ -7,7 +7,7 @@ library;
 /// What a segment is.
 enum MdInlineKind { text, link, mark }
 
-/// The kinds of inline review marks (SOM § 11.9.3).
+/// The kinds of inline review marks (SOM section 11.9.3).
 enum MdMarkKind { insertion, deletion, substitution, highlight, comment }
 
 /// One inline review mark as written.

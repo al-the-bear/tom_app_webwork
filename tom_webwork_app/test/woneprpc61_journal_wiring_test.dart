@@ -1,12 +1,13 @@
 /// woneprpc61 — the D11 §7.3 offline queue is durable in the shipped build.
 ///
-/// §7.3's contract is that a write made while GitHub is unreachable *survives*:
-/// `flush()` succeeds precisely because the work has moved somewhere durable
-/// rather than staying in memory. `TomGitHubIssueAnnotationStore` defaults
-/// its journal to `TomMemoryAnnotationJournal`, and until this test existed
-/// **every composition root took that default** — so the one property the
-/// queue exists for held in the store's own suite, where a test supplied a
-/// journal, and in no build a user could install.
+/// D11 §7.3's contract is that a write made while GitHub is unreachable
+/// *survives*: `flush()` succeeds precisely because the work has moved
+/// somewhere durable rather than staying in memory.
+/// `TomGitHubIssueAnnotationStore` defaults its journal to
+/// `TomMemoryAnnotationJournal`, and until this test existed **every
+/// composition root took that default** — so the one property the queue exists
+/// for held in the store's own suite, where a test supplied a journal, and in
+/// no build a user could install.
 ///
 /// Asserted structurally rather than by a round trip, because reaching the
 /// failure through the store means letting a real `GitHubApiClient` try a real

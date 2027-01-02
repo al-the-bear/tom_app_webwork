@@ -5,7 +5,7 @@
 /// only warning a browser build can give is the browser's own "Leave site?"
 /// prompt, raised by cancelling `beforeunload`. It cannot say which kind of
 /// work is at risk and it always lets the user leave, which is exactly right
-/// for the journal half of §4.5 and the best a page can do for the unsaved
+/// for the journal half of D4 §4.5 and the best a page can do for the unsaved
 /// half.
 ///
 /// Conditional import, for the reason `download.dart` gives: a library that

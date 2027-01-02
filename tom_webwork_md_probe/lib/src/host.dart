@@ -377,7 +377,7 @@ class ProbeHost {
     }
   }
 
-  /// [markdown] as safe HTML (protocol § 4 `renderMarkdown`): GitHub's
+  /// [markdown] as safe HTML (protocol section 4, `renderMarkdown`): GitHub's
   /// Markdown without raw HTML, which is shown as text.
   static String safeMarkdownHtml(String markdown) {
     final set = md.ExtensionSet.gitHubFlavored;

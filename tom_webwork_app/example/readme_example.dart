@@ -6,9 +6,9 @@
 /// compile.
 ///
 /// The two things the README elides are the two a real `main` supplies before
-/// the first frame: the settings container, which the §1.4 bootstrap opens and
-/// which is therefore null until it has, and the data directory that backs the
-/// D3 §4 journal. Both are declared below.
+/// the first frame: the settings container, which the D3 §1.4 bootstrap opens
+/// and which is therefore null until it has, and the data directory that backs
+/// the D3 §4 journal. Both are declared below.
 library;
 
 import 'package:tom_core_sync/tom_core_sync.dart';
@@ -48,7 +48,7 @@ WebworkAppState buildDesktopRoot() {
   // 1. Which key store (P8). It starts in-session and is replaced with the D3
   //    §1.2 `keys` group once the settings container is open — that group lives
   //    *inside* `settings.webwork.kdbx`, so there is nothing to bind until the
-  //    §1.4 bootstrap has minted the key that opens it. Two providers, because
+  //    D3 §1.4 bootstrap has minted the key that opens it. Two providers, because
   //    documents and collaboration sidecars have independent defaults — and
   //    held by name, because the controller is typed on the KDBX-free port
   //    while the codec and the stores below need the binding itself.
@@ -104,10 +104,10 @@ WebworkAppState buildDesktopRoot() {
     ),
     // 3. Which D11 collaboration backends exist. The controller does the folder
     //    scoping and the refcounting; only the factory knows the transports —
-    //    and only the factory runs §4.1 discovery, so it also returns whatever
+    //    and only the factory runs D11 §4.1 discovery, so it also returns whatever
     //    that discovery found worth reporting.
     //    It never *chooses* a backend (the controller already resolved that
-    //    from the §5 pin) and it never substitutes one: a missing GitHub token
+    //    from the D11 §5 pin) and it never substitutes one: a missing GitHub token
     //    raises, which the shell shows, rather than quietly writing review
     //    comments into a file beside the document.
     annotations: TomAnnotationController(
@@ -153,8 +153,9 @@ Widget host(WebworkAppState app) => WebworkAppScope(
       child: const Scaffold(body: SafeArea(child: WebworkShell())),
     );
 
-/// The settings container, once the §1.4 bootstrap has opened it. Null before
-/// that — which is why `WebworkAppTokenSource` takes a getter and not a value.
+/// The settings container, once the D3 §1.4 bootstrap has opened it. Null
+/// before that — which is why `WebworkAppTokenSource` takes a getter and not a
+/// value.
 WebworkAppSettings? settings;
 
 /// Device-local and workspace-wide, never inside a document bundle: a queue of

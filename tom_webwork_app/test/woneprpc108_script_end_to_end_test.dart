@@ -8,9 +8,9 @@
 /// of the three can be tested from either package:
 ///
 ///  1. the composition root **injects the real host** — `tom_webwork_ui` may
-///     name neither `tom_webwork_scripts` nor an interpreter (S26, arc §5
-///     rule 4), so the package that owns the shell cannot host a test that
-///     needs one;
+///     name neither `tom_webwork_scripts` nor an interpreter (S26, arc
+///     section 5 rule 4), so the package that owns the shell cannot host a
+///     test that needs one;
 ///  2. the `script` content view the root registers is the one the shell draws,
 ///     so pressing Run in the frame bar reaches the body the user is editing;
 ///  3. the group the host opens on the document is the one the **shell's**
@@ -234,7 +234,7 @@ void main() {
     expect(
       open.doc.sections[_idNote]!.headline,
       'Notes',
-      reason: 'and a single Undo reverses everything the script did (§5.6)',
+      reason: 'and a single Undo reverses everything the script did (D33 §5.6)',
     );
   }, timeout: const Timeout(Duration(seconds: 120)));
 
@@ -388,7 +388,7 @@ void main() {
         reason: 'the id is a separate fact, not the label',
       );
       // The shell cannot compute a hash (S26), so the host filled it in — and
-      // the §7.6 record identifies the program either way.
+      // the D32 §7.6 record identifies the program either way.
       expect(result.record.sourceHash, hasLength(64));
     },
     timeout: const Timeout(Duration(seconds: 120)),
@@ -441,7 +441,7 @@ void main() {
           .source,
       'int main() => 0;',
       reason:
-          '§3.7 — the fallback is an editor, not an outage: editing and '
+          'D33 §3.7 — the fallback is an editor, not an outage: editing and '
           'saving never depended on being able to run',
     );
   });

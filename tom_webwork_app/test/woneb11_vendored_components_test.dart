@@ -1,4 +1,4 @@
-/// webwork 07_woneb11 (`legal_questions.md` § 5), after Forge's
+/// webwork 07_woneb11 (`legal_questions.md`, section 5), after Forge's
 /// `qim_none1_vendored_components_test.dart`: the native and web components
 /// that reach a user of the desktop or the browser root without being a Dart
 /// package — the `third_party/` folders of the Tom packages they link

@@ -295,9 +295,9 @@ class WebworkRepositoryActions
 
   /// A root section id with no `uuid` dependency.
   ///
-  /// Format-valid (§3.1 wants a canonical UUID) and unique per document within
-  /// a session, which is all a root id has to be: it names a section inside one
-  /// container, never a row in a shared table.
+  /// Format-valid (D1 §2.3 wants a canonical UUID) and unique per document
+  /// within a session, which is all a root id has to be: it names a section
+  /// inside one container, never a row in a shared table.
   static String _timeOrderedId() {
     final micros = DateTime.now().microsecondsSinceEpoch
         .toRadixString(16)

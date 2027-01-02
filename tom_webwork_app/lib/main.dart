@@ -66,7 +66,7 @@ Future<void> main(List<String> arguments) async {
   // file of the packages this application mounts (buildkit :tom-resources).
   await webworkInstallTextResources('assets/resources/tom_webwork_app_en.json');
   // The reader's time zone, the device's: a time a text formats reads in it,
-  // as the calendar's days do (D9 §3.2). The time-zone database is set up
+  // as the calendar's days do (D9 §3 rule 2). The time-zone database is set up
   // with it (fetched in a browser).
   await tomSetReaderTimeZone();
   // The grades every component presents: the packages' defaults. Webwork
@@ -206,7 +206,7 @@ class WebworkApp extends StatefulWidget {
 
   /// D33 §3's analyzer-backed script editor, as [main] opened it, or null for
   /// a build that runs without one — every `script` section then keeps the
-  /// §3.7 plain editor, which is a complete editor rather than an outage.
+  /// D33 §3.7 plain editor, which is a complete editor rather than an outage.
   /// A parameter because opening it loads asset bundles, which is start-up IO
   /// a widget test decides for itself.
   final WebworkScriptEditorOpening? scriptEditor;
@@ -279,7 +279,7 @@ class WebworkApp extends StatefulWidget {
   /// binds the plugin; a test builds the app without it.
   final WebworkSystemNotifier? systemNotifier;
 
-  /// The directory the app was opened from, for §12.6's third rule — [main]
+  /// The directory the app was opened from, for D13 §12.6's third rule — [main]
   /// passes the process's. Null skips that rule, so a widget test that does
   /// not pass one writes its trails under [dataDirectory], never into the
   /// package it runs in.
@@ -343,11 +343,12 @@ class _WebworkAppState extends State<WebworkApp> {
 
   /// The D3 §7.1 sink this build logs to, bound once and shared.
   ///
-  /// The device-local **rolling file**, which is what §7.1 asks for and what a
-  /// desktop can have: a record that outlives the snack bar, the dialog and the
-  /// run that produced it, so a report filed tomorrow is still reconstructable.
-  /// The in-memory ring core ships without a platform is what the browser root
-  /// keeps, and is the final answer there rather than a placeholder.
+  /// The device-local **rolling file**, which is what D3 §7.1 asks for and what
+  /// a desktop can have: a record that outlives the snack bar, the dialog and
+  /// the run that produced it, so a report filed tomorrow is still
+  /// reconstructable. The in-memory ring core ships without a platform is what
+  /// the browser root keeps, and is the final answer there rather than a
+  /// placeholder.
   ///
   /// Bound at **one field**, which is the whole reason every producer takes the
   /// port rather than reaching for a logger — swapping the backend is this line
@@ -378,7 +379,7 @@ class _WebworkAppState extends State<WebworkApp> {
       );
 
   /// The banner's "Try again" over a secret store that could not be asked:
-  /// the §1.4 bootstrap again and, if the store now answers, the
+  /// the D3 §1.4 bootstrap again and, if the store now answers, the
   /// container read and every group adopted as a launch adopts them. The
   /// `keys` group is adopted too, so a key remembered while the store was
   /// down is carried into it rather than left in the session store.
@@ -442,8 +443,8 @@ class _WebworkAppState extends State<WebworkApp> {
     // thing worth logging happens during start-up. D3 §7.1 puts the location in
     // *device* settings, which are read after the first frame — so `_hydrate`
     // publishes this path there (making it discoverable, which is the point of
-    // §7.1 naming that file) and repoints the sink if the device already states
-    // another.
+    // D3 §7.1 naming that file) and repoints the sink if the device already
+    // states another.
     _logFile = TomFileDiagnostics(
       path: '${widget.dataDirectory}/logs/webwork.log',
     );
@@ -537,7 +538,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // Constructed unconnected: `initialize()` probes, and probing is IO that
     // must not gate the first frame. Until it resolves the controller reports
     // unavailable, which is the truthful answer rather than a placeholder —
-    // every §5 affordance is simply disabled for the moment it takes.
+    // every D13 §5 affordance is simply disabled for the moment it takes.
     //
     // Built unpinned here: the pin is a setting, and the settings container is
     // read after the first frame. [_onAiSettings] rebuilds the selector when
@@ -572,7 +573,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // The D32 host. Built eagerly and cheaply: the worker isolate is spawned on
     // the first run, not here, so a session that never runs a script pays
     // nothing — while `isAvailable` is true from the first frame, which is what
-    // §1.2 needs to decide whether the affordance exists at all.
+    // D32 §1.2 needs to decide whether the affordance exists at all.
     _scriptHost =
         widget.scriptHost ?? WebworkD4rtScriptHost(diagnostics: _diagnostics);
     // Hoisted out of the `WebworkAppState` literal because the annotation
@@ -712,9 +713,10 @@ class _WebworkAppState extends State<WebworkApp> {
         ),
       ),
       // D32/D33 §5. The shell gets the **port**; the interpreter stays behind
-      // it, which is what keeps `tom_webwork_ui` free of `tom_d4rt` (arc §5
-      // rule 4). A build that wanted no scripting would pass nothing here and
-      // every run affordance would be absent rather than disabled (§1.2).
+      // it, which is what keeps `tom_webwork_ui` free of `tom_d4rt` (arc
+      // section 5 rule 4). A build that wanted no scripting would pass nothing
+      // here and every run affordance would be absent rather than disabled
+      // (D32 §1.2).
       scripts: WebworkScriptController(
         host: _scriptHost,
         diagnostics: _diagnostics,

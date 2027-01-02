@@ -9,7 +9,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 ///
 /// A thin adapter rather than a second source of truth: the path and the
 /// failure are read off the sink live, because both change after construction —
-/// the path when device settings state another location (§7.1), the failure
+/// the path when device settings state another location (D3 §7.1), the failure
 /// when a write is refused.
 class WebworkDesktopDiagnosticsLog implements WebworkDiagnosticsLog {
   WebworkDesktopDiagnosticsLog(this._sink);

@@ -162,7 +162,7 @@ for the session.
   reports unavailable — truthful, since both D13 §2.3 transports are local
   processes a tab cannot start. The annotation controller is given a bounded
   in-memory `TomDiagnostics`, and unlike the desktop root that is where it
-  **stays**: §7.1's device-local rolling file wants a filesystem, which a tab
+  **stays**: D3 §7.1's device-local rolling file wants a filesystem, which a tab
   does not have, so this is the browser's answer rather than a placeholder. It
   is given **no** `convertContainer`: the D11 §4.2 conversion moves a folder
   between its plaintext and its encrypted form, and a browser folder can hold

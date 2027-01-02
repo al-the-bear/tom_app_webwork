@@ -1,13 +1,13 @@
 /// woneprpc64 — a folder-scoped controller over a **real folder**, feeding both
 /// cross-cutting indexes from what is genuinely on disk.
 ///
-/// `tom_webwork_core`'s WONEPRPC64 group proves the two sidecar forms round-trip
-/// through a filesystem and that `WebworkItemIndex` / `WebworkEventIndex` carry
-/// disk-sourced entries. What it cannot prove is the join: that
-/// `TomAnnotationController`, asked for a *document*, resolves the folder,
-/// runs §4.1 discovery through the composition root's own factory, and hands
-/// the store on in a state the indexes can read. Every part of that is correct
-/// on its own in a suite that uses a fake store.
+/// `tom_webwork_core`'s WONEPRPC64 group proves the two sidecar forms
+/// round-trip through a filesystem and that `WebworkItemIndex` /
+/// `WebworkEventIndex` carry disk-sourced entries. What it cannot prove is the
+/// join: that `TomAnnotationController`, asked for a *document*, resolves the
+/// folder, runs D11 §4.1 discovery through the composition root's own factory,
+/// and hands the store on in a state the indexes can read. Every part of that
+/// is correct on its own in a suite that uses a fake store.
 ///
 /// So this starts from a locator and a directory, and never builds a store.
 ///
@@ -85,10 +85,10 @@ void main() {
 
   /// The controller a desktop build has: the root's own store factory.
   ///
-  /// The `collaboration` group has one reader, the controller, which hands
-  /// the factory the §4.2 form it asks for as it hands it the §5 backend. A
-  /// form pinned on the controller is therefore the form the folder gets,
-  /// with no second settings object to keep in step.
+  /// The `collaboration` group has one reader, the controller, which hands the
+  /// factory the D11 §4.2 form it asks for as it hands it the D11 §5 backend. A
+  /// form pinned on the controller is therefore the form the folder gets, with
+  /// no second settings object to keep in step.
   TomAnnotationController controllerWith({TomCollaborationForm? form}) {
     return TomAnnotationController(
       scopeFor: webworkAnnotationScopeFor,
@@ -102,8 +102,9 @@ void main() {
     );
   }
 
-  /// Seeds one anchored todo and one §6.1 sidecar appointment through
-  /// [controller], flushes them to disk, and closes the folder.
+  /// Seeds one anchored todo and one sidecar appointment (the Webwork strategy,
+  /// section 6.1) through [controller], flushes them to disk, and closes the
+  /// folder.
   Future<void> seedThroughController(TomAnnotationController controller) async {
     await controller.retain(locator);
     final store = controller.storeForScope(
@@ -172,8 +173,8 @@ void main() {
     () async {
       await seedThroughController(controllerWith());
 
-      // On disk, in the form §4.2's third rule picks for a folder holding only a
-      // bundle document.
+      // On disk, in the form D11 §4.2's third rule picks for a folder holding
+      // only a bundle document.
       expect(
         File(p.join(folder.path, webworkCollaborationNames.yaml)).existsSync(),
         isTrue,
@@ -206,9 +207,10 @@ void main() {
     'WONEPRPC64-11: the same holds through the encrypted form, chosen by the '
     'settings pin [0921]',
     () async {
-      // The §4.2 middle rule, driven from the group a user edits rather than
-      // from a parameter a test passes: the folder holds no collaboration file
-      // and no KDBX document, so only the pin can produce an encrypted sidecar.
+      // The D11 §4.2 middle rule, driven from the group a user edits rather
+      // than from a parameter a test passes: the folder holds no collaboration
+      // file and no KDBX document, so only the pin can produce an encrypted
+      // sidecar.
       await seedThroughController(
         controllerWith(form: TomCollaborationForm.kdbx),
       );
@@ -217,7 +219,7 @@ void main() {
         File(p.join(folder.path, webworkCollaborationNames.kdbx)).existsSync(),
         isTrue,
         reason:
-            'the pin is what chose this; §4.2 rule 3 would have said '
+            'the pin is what chose this; D11 §4.2 rule 3 would have said '
             'plaintext',
       );
 
@@ -248,7 +250,7 @@ void main() {
       'never splits a folder in two [0921]', () async {
     await seedThroughController(controllerWith());
 
-    // The user now pins the encrypted form. §4.2 rule 1 keeps the folder on
+    // The user now pins the encrypted form. D11 §4.2 rule 1 keeps the folder on
     // the file it has: the alternative is a second collaboration file beside
     // the first, with the annotations split and one of them silently ignored.
     final second = controllerWith(form: TomCollaborationForm.kdbx);

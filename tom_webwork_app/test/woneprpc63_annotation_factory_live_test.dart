@@ -52,6 +52,7 @@
 /// either: that refusal is about the per-run *branch* being a convention rather
 /// than a boundary, and nothing in this file writes git data.
 library;
+// Section references: D11
 
 import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:flutter_test/flutter_test.dart';

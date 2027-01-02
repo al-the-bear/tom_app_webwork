@@ -19,10 +19,10 @@ import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'bridge_script.dart';
 
 /// The protocol version this host speaks
-/// (`doc/md_browser_page_protocol.md` § 2).
+/// (`doc/md_browser_page_protocol.md`, section 2).
 const int mdBrowserProtocolVersion = 1;
 
-/// Every capability a host may declare (§ 3).
+/// Every capability a host may declare (page protocol section 3).
 const List<String> mdBrowserCapabilities = [
   'editing',
   'reviewMarks',

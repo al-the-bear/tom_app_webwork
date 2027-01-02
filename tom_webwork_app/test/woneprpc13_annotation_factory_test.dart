@@ -12,6 +12,8 @@
 /// root cannot build is a refusal with a reason, never a silent substitution.
 library;
 
+// Section references: D11
+
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';

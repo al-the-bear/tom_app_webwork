@@ -60,8 +60,8 @@ class UiFlow {
 
   /// Boots the real desktop root at [size] and returns its app state.
   ///
-  /// [transport] replaces the scripted [ai]; [trailDirectory] is where the
-  /// root writes the §12.6 trail files (by default under its data directory).
+  /// [transport] replaces the scripted [ai]; [trailDirectory] is where the root
+  /// writes the D13 §12.6 trail files (by default under its data directory).
   Future<WebworkAppState> boot(
     WidgetTester tester, {
     Size size = const Size(1440, 900),

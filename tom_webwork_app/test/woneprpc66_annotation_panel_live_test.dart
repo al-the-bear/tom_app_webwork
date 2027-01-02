@@ -4,8 +4,8 @@
 /// an in-memory `persist`, which is the right level for a widget that never
 /// names a backend. It is not the same claim as "the panel works on both
 /// backends": the Issues store is the one where a write is a network round
-/// trip, where §6.1's provisional-miss rule bites, and where §7.3 turns a
-/// transport failure into a journalled write. The panel is the surface that
+/// trip, where D11 §6.1's provisional-miss rule bites, and where D11 §7.3 turns
+/// a transport failure into a journalled write. The panel is the surface that
 /// reaches all of it and nothing walked it.
 ///
 /// **Every interaction that writes happens inside `tester.runAsync`, and that
@@ -347,7 +347,7 @@ void main() {
       final root = await writeComment(tester, app, 'A remark from the panel.');
       track(app);
 
-      // Reply — the flat one-level thread §1.2 defines.
+      // Reply — the flat one-level thread D11 §1.2 defines.
       await writeComment(
         tester,
         app,
@@ -376,7 +376,7 @@ void main() {
         what: 'the edit on real Issues',
       );
 
-      // Resolve, which §1.2 says collapses and never deletes.
+      // Resolve, which D11 §1.2 says collapses and never deletes.
       await act(
         tester,
         () => tester.tap(find.byKey(Key('tom-comment-resolve-${root.id}'))),
@@ -430,7 +430,7 @@ void main() {
       final todo = store.annotationsFor(sectionId).todos.single;
 
       // Completed through the D8 §4 control the root registers — the panel
-      // borrows it rather than growing a second form (§8.1 rule 3). The
+      // borrows it rather than growing a second form (D11 §8.1 rule 3). The
       // production row, not a lookalike: this is where it meets real GitHub.
       expect(find.byType(WebworkAnnotationTodoRow), findsOneWidget);
       await act(
@@ -474,7 +474,7 @@ void main() {
       final store = storeOf(app);
 
       // Anchored on a block this section does not have — what a deleted block
-      // leaves behind. §7.2 and D2 §4.2 say the annotation degrades in
+      // leaves behind. D11 §7.2 and D2 §4.2 say the annotation degrades in
       // presentation only; nothing at either end may delete it.
       await tester.runAsync(() async {
         await store.addComment(
@@ -520,7 +520,7 @@ void main() {
       // Opened while the transport is UP, and that is forced rather than
       // convenient: the Issues store's `loadAll` is a paginated list and throws
       // on a dead transport, so a folder cannot be *opened* offline at all
-      // (§7.3's tolerance is about `flush` and `loadSection`, not the whole-folder
+      // (D11 §7.3's tolerance is about `flush` and `loadSection`, not the whole-folder
       // load). The case this covers is the real one — a folder already open when
       // the network goes — and the other is `woneprpd75`.
       final transport = _SwitchableClient();
@@ -563,9 +563,9 @@ void main() {
         what: 'the write journalled as an offline failure',
       );
 
-      // §7.3: the flush **succeeds** because the work is durable in the queue,
-      // and the panel still shows what the user wrote. Reporting success on a
-      // lost write is the failure this rule exists against.
+      // D11 §7.3: the flush **succeeds** because the work is durable in the
+      // queue, and the panel still shows what the user wrote. Reporting success
+      // on a lost write is the failure this rule exists against.
       expect(store.offlineFailures.keys, [sectionId]);
       expect(find.textContaining('Written on a train.'), findsOneWidget);
       await tester.runAsync(() async {
@@ -573,7 +573,7 @@ void main() {
       });
 
       // Reconnected. Nothing polls an Issues folder, so the delivery is the one
-      // the §7.3 indicator's own affordance performs (`woneprpc61`).
+      // the D11 §7.3 indicator's own affordance performs (`woneprpc61`).
       transport.offline = false;
       await tester.runAsync(() async {
         await store.retryUndelivered();
@@ -596,10 +596,10 @@ void main() {
 
 /// An [http.Client] whose reachability the suite controls.
 ///
-/// A refusal and an outage are handled oppositely by §7.3 — GitHub answering
-/// "no" propagates, a request that never landed is journalled — so the offline
-/// case has to be a *transport* failure and not, say, a 404 from a repository
-/// that does not exist.
+/// A refusal and an outage are handled oppositely by D11 §7.3 — GitHub
+/// answering "no" propagates, a request that never landed is journalled — so
+/// the offline case has to be a *transport* failure and not, say, a 404 from a
+/// repository that does not exist.
 class _SwitchableClient extends http.BaseClient {
   final http.Client _inner = http.Client();
   bool offline = false;

@@ -26,7 +26,7 @@ import 'page_assets.dart';
 import 'panel.dart';
 import 'platform/web_support.dart';
 
-/// The page → host messages of protocol version 1 (§ 4).
+/// The page → host messages of protocol version 1 (protocol section 4).
 const List<String> pageMessageTypes = [
   'webviewReady',
   'reload',
@@ -55,7 +55,7 @@ const List<String> pageMessageTypes = [
   'mdBrowserBrowseFile',
 ];
 
-/// The host → page messages (§ 5).
+/// The host → page messages (protocol section 5).
 const List<String> hostMessageTypes = [
   'mdContent',
   'somComments',

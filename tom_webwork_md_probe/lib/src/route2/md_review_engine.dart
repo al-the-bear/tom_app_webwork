@@ -63,8 +63,8 @@ DecisionResult mdDecideMark(
 
 /// [text] with the passage `start..end` commented as a commented highlight
 /// `{== passage ==}{>> comment <<}` with the attribution token
-/// `{@author time}` (SOM § 11.9.3, § 11.9.10). Checked against the runtime:
-/// it must read back as one highlight with that comment and author.
+/// `{@author time}` (SOM sections 11.9.3 and 11.9.10). Checked against the
+/// runtime: it must read back as one highlight with that comment and author.
 DecisionResult mdCommentPassage(
   String text, {
   required int start,
@@ -88,7 +88,7 @@ DecisionResult mdCommentPassage(
       'The comment is empty or holds a mark delimiter or a blank line.',
     );
   }
-  // The attribution token (SOM § 11.9.10), as the runtime writes it; the
+  // The attribution token (SOM section 11.9.10), as the runtime writes it; the
   // runtime keeps its own formatter private, and reads this one back below.
   final time = at == null ? systemReviewTime() : normalizeReviewTime(at);
   final token = '{@$author $time}';

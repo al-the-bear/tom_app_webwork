@@ -3,9 +3,9 @@
 /// `tool/package_app.dart` produces a correct app and nothing forces anyone to
 /// use it: a plain `flutter build macos` succeeds and yields a runnable app
 /// whose standalone AI transport can never resolve a script. That failure is
-/// **invisible** at run time — a missing payload closes the §8 gate, which is
-/// exactly what a machine with no Node looks like — so build time is the only
-/// moment it is detectable, and only if something asks.
+/// **invisible** at run time — a missing payload closes the D13 §8 gate, which
+/// is exactly what a machine with no Node looks like — so build time is the
+/// only moment it is detectable, and only if something asks.
 ///
 /// `tom_core_agentic`'s `agent_sdk.dart` packaging suite covers the *check*
 /// (`verifyAgentSdkPayloadFor`, WONEPRPC91-1..8). This covers the **gate**: that

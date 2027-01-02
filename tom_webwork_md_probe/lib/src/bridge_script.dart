@@ -1,6 +1,6 @@
 /// The script that runs in the page before any of its own: the host object
-/// the page talks to (`window.__tomVscodeApi`, protocol § 1), the transport to
-/// the Dart host, and the probe's measuring hooks.
+/// the page talks to (`window.__tomVscodeApi`, protocol section 1), the
+/// transport to the Dart host, and the probe's measuring hooks.
 ///
 /// Page → host: `window.flutter_inappwebview.callHandler('tomPage', json)`;
 /// on the web, where the page is an iframe of the Flutter page, the message is

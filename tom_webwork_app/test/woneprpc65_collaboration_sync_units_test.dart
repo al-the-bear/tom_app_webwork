@@ -8,9 +8,9 @@
 /// here.
 ///
 /// The property that matters most is the one `woneprpc15` removed the excuse
-/// for: **both §4.2 forms join the loop**. A build that registered a unit only
-/// for the plaintext sidecar would leave every encrypted folder converging by
-/// its store's own compare-and-swap alone — a mechanism the scheduler cannot
+/// for: **both D11 §4.2 forms join the loop**. A build that registered a unit
+/// only for the plaintext sidecar would leave every encrypted folder converging
+/// by its store's own compare-and-swap alone — a mechanism the scheduler cannot
 /// see, which therefore never *pulls*: a remote annotation would arrive only
 /// when this device happened to write.
 library;

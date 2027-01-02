@@ -65,7 +65,7 @@ void main() {
   });
 
   testWidgets(
-    'WONEPRPD143-W2: a failed opening leaves the §3.7 editor and logs why',
+    'WONEPRPD143-W2: a failed opening leaves the D33 §3.7 editor and logs why',
     (tester) async {
       await tester.pumpWidget(
         app(

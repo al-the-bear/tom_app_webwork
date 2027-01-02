@@ -1,4 +1,4 @@
-/// woneprpc88 — one §5 action end to end, through a **real** transport.
+/// woneprpc88 — one D13 §5 action end to end, through a **real** transport.
 ///
 /// `woneprpb25`'s twelve widget tests all run against a fake provider, which is
 /// right for what they assert: the interesting cases are what the surface does
@@ -13,12 +13,12 @@
 /// the AI transports, so a live AI test cannot be written in the shell's own
 /// package. The composition root is also where the join genuinely is.
 ///
-/// **§5.3 is the valuable one, and the reason is parsing.** Generation appends
-/// whatever prose arrives; categorization has to *read* the answer, and the
-/// prompt asks the model not to use D2's `+`/`-` inheritance prefixes. A model
-/// that ignores that instruction writes a category named `+api-docs`, which is
-/// not a category but an inheritance operator — a class of failure a fake
-/// provider returning a canned string can never produce.
+/// **D13 §5.3 is the valuable one, and the reason is parsing.** Generation
+/// appends whatever prose arrives; categorization has to *read* the answer, and
+/// the prompt asks the model not to use D2's `+`/`-` inheritance prefixes. A
+/// model that ignores that instruction writes a category named `+api-docs`,
+/// which is not a category but an inheritance operator — a class of failure a
+/// fake provider returning a canned string can never produce.
 ///
 /// ```bash
 /// # Hosted — VS Code running, with the Tom extension's CLI server started.
@@ -113,9 +113,9 @@ List<AgentSdkServerTransport> _transports() => [
 
 /// A document with one text section carrying enough prose to categorize.
 ///
-/// Real sentences rather than lorem ipsum, because §5.3's whole risk is what a
-/// model does with the *content* — a section that says nothing gives it nothing
-/// to be wrong about.
+/// Real sentences rather than lorem ipsum, because D13 §5.3's whole risk is
+/// what a model does with the *content* — a section that says nothing gives it
+/// nothing to be wrong about.
 WebworkDocument _doc() {
   final d = WebworkDocument.of(rootId: idRoot, sections: [
     WebworkSection(
@@ -194,10 +194,10 @@ void main() {
   final reason = transports.isEmpty
       ? 'set $_liveHostedVar=1 (VS Code running, CLI server started) or '
           '$_liveVar=1 (a Node >= 20, via $_nodeVar if PATH\'s is older) to '
-          'run one §5 action against a real model'
+          'run one D13 §5 action against a real model'
       : null;
 
-  group('woneprpc88 the §5 surface over a live transport', () {
+  group('woneprpc88 the D13 §5 surface over a live transport', () {
     // ONE selector for the group, not one per test. The standalone transport
     // spawns a Node child and waits for its ready line, which costs tens of
     // seconds; doing that per test spent the budget twice and the framework
@@ -241,7 +241,7 @@ void main() {
     }
 
     testWidgets(
-        'WONEPRPC88-L1: §5.1 generate reaches a real model and its answer '
+        'WONEPRPC88-L1: D13 §5.1 generate reaches a real model and its answer '
         'reaches the document, reversibly', (tester) async {
       if (noModel != null) {
         markTestSkipped(noModel!);
@@ -290,21 +290,21 @@ void main() {
       await tester.pumpAndSettle();
       expect((document.sections[idText]!.content['blocks'] as List).length,
           before,
-          reason: '§7: an applied result is one undo unit, and the recorded '
-              'inverse restores the document exactly');
+          reason: 'D13 §7: an applied result is one undo unit, and the '
+              'recorded inverse restores the document exactly');
     }, timeout: const Timeout(Duration(minutes: 8)));
 
     testWidgets(
-        'WONEPRPC88-L2: §5.3 categorize — whatever the model returned reaches '
-        '`section.categories` as PLAIN names', (tester) async {
+        'WONEPRPC88-L2: D13 §5.3 categorize — whatever the model returned '
+        'reaches `section.categories` as PLAIN names', (tester) async {
       if (noModel != null) {
         markTestSkipped(noModel!);
         return;
       }
-      // The one §5 point whose answer must be parsed. A model that ignores the
-      // "no + or - prefixes" instruction writes an inheritance operator into a
-      // category list, and D2 §3 reads `+x` as "add to inherited" rather than
-      // as a name. No fake provider can produce that.
+      // The one D13 §5 point whose answer must be parsed. A model that ignores
+      // the "no + or - prefixes" instruction writes an inheritance operator
+      // into a category list, and D2 §3 reads `+x` as "add to inherited" rather
+      // than as a name. No fake provider can produce that.
       final ai = controller();
       final state = _buildState(ai);
       addTearDown(state.dispose);

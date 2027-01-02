@@ -1,6 +1,6 @@
-/// The decisions that are the host's (`doc/md_browser_page_protocol.md` § 6),
-/// answered from Dart: the guarded line edit and the inline marks, through
-/// the TomSpecs runtime (`tom_som_dart_runtime`).
+/// The decisions that are the host's (`doc/md_browser_page_protocol.md`,
+/// section 6), answered from Dart: the guarded line edit and the inline marks,
+/// through the TomSpecs runtime (`tom_som_dart_runtime`).
 ///
 /// A port of the extension's `applyMdLineEdit`
 /// (`src/utils/markdownBrowserEdits.ts`) and `review-marks.ts`
@@ -24,9 +24,9 @@ class DecisionResult {
       ok ? {'ok': true, 'text': text} : {'ok': false, 'reason': reason};
 }
 
-/// § 6.1: replace lines [startLine]..[endLine] (exclusive) of [fileText]
-/// with [replacement], only while they still hold [expected]. A CRLF file
-/// keeps its line endings; the comparison ignores them.
+/// Protocol section 6.1: replace lines [startLine]..[endLine] (exclusive) of
+/// [fileText] with [replacement], only while they still hold [expected]. A CRLF
+/// file keeps its line endings; the comparison ignores them.
 DecisionResult applyMdLineEdit(
   String fileText, {
   required int startLine,
@@ -96,8 +96,8 @@ DecisionResult decideMark(
 }
 
 /// [text] with a comment written on a change (`comment`) or a comment's text
-/// replaced (`edit`), through the runtime, which refuses what SOM § 11.9.3
-/// refuses.
+/// replaced (`edit`), through the runtime, which refuses what SOM section
+/// 11.9.3 refuses.
 DecisionResult commentMark(
   String text, {
   required String markup,
@@ -150,7 +150,7 @@ DecisionResult commentMark(
   return (doc.content(_scratch) ?? '', changes.length);
 }
 
-/// [text] with every change mark [author] made (SOM § 11.9.8) accepted or
+/// [text] with every change mark [author] made (SOM section 11.9.8) accepted or
 /// rejected, and how many.
 (String, int) decideAuthorChanges(
   String text, {
@@ -172,7 +172,7 @@ DecisionResult commentMark(
   return (doc.content(_scratch) ?? '', changes.length);
 }
 
-/// § 6.2: [fileText] with one mark of a block decided. The lines
+/// Protocol section 6.2: [fileText] with one mark of a block decided. The lines
 /// [startLine]..[endLine] must still hold [expected]; the decided block
 /// replaces them. [decision]: `accept`, `reject`, `remove`, `comment`, `edit`.
 DecisionResult reviewMarkEdit(

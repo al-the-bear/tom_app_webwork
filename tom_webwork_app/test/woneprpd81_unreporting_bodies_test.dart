@@ -162,8 +162,8 @@ void main() {
     expect(card, findsOneWidget, reason: 'the card is on the board');
     await tester.tap(card);
     await tester.pumpAndSettle();
-    // The tap opened the §7.2 overlay editor — the card's own editor, which is
-    // where a comment about it belongs — and the board reported nothing: a
+    // The tap opened the D8 §7.2 overlay editor — the card's own editor, which
+    // is where a comment about it belongs — and the board reported nothing: a
     // card is another section's todo, anchored there by D8 §5.4.
     expect(find.byType(Dialog), findsOneWidget);
     expect(state.blockSelection, isNull);

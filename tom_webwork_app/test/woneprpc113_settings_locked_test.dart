@@ -218,7 +218,7 @@ void main() {
       expect(find.byKey(const Key('webwork-app-notice')), findsNothing);
     });
 
-    testWidgets('WONEPRPC113-L6: and the event reached the §7.1 device log '
+    testWidgets('WONEPRPC113-L6: and the event reached the D3 §7.1 device log '
         '[0923]', (tester) async {
       // End to end, through the sink the app builds for itself rather than one
       // a test handed it — so this is the line a support reader would actually

@@ -17,6 +17,7 @@
 /// they believed they were going. A folder that has stated no form gets the
 /// encrypted one, the only one a remote folder can hold.
 library;
+// Section references: D11
 
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/github.dart';
@@ -37,7 +38,7 @@ TomTexts get _texts => webworkWebTexts();
 /// [journalMedium] backs the D11 §7.3 offline queue. Required here for the
 /// same reason it is on the desktop — §7.3 promises durability — and it is the
 /// one thing this root persists at all: everything else a browser build holds
-/// and its §7.4 unpushed queue beside it.
+/// and its §7.1.1 unpushed queue beside it.
 /// [storageBackends] are the root's document backends, which reach the
 /// folder an encrypted sidecar is kept in; [keys] open it.
 TomAnnotationStoreFactory webworkWebAnnotationStores({
@@ -112,7 +113,7 @@ Future<TomAnnotationStoreResult> _encryptedSidecar({
       storage: storage,
       scope: scope,
       keys: keys,
-      // D11 §7.4: where a mutation is kept while the sync loop owns the
+      // D11 §7.1.1: where a mutation is kept while the sync loop owns the
       // container and has not pushed it — in IndexedDB beside the §7.3 queue.
       pendingJournal: TomMediumAnnotationJournal(
         medium: journalMedium,

@@ -6,7 +6,7 @@
 /// test, so a step can look at the trail between two events. The replayed run
 /// is a real one: `test/fixtures/trail_runs/hosted_agent_run.json` is the
 /// recorded hosted Agent SDK run (wonetesta16), translated by the transports'
-/// own translator (`tom_core_agentic/tool/write_trail_replay.dart`). The §5
+/// own translator (`tom_core_agentic/tool/write_trail_replay.dart`). The D13 §5
 /// summarize run extends it with what a single recording cannot supply on
 /// demand — two more tool calls, one of them failing, a result longer than
 /// the trail's preview, and an API retry — composed in [_richRun] and named as
@@ -14,7 +14,7 @@
 ///
 /// Three flows:
 ///
-/// 1. **The trail** — a §5 summarize run started from a section's AI menu
+/// 1. **The trail** — a D13 §5 summarize run started from a section's AI menu
 ///    fills the docked panel event by event; then an agent run on a second
 ///    document and a second summarize run on the first run at the same time,
 ///    in two session tabs; closing the summarize dialog cancels its run; the

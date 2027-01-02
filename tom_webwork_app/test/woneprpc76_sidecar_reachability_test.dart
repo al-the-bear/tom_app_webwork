@@ -36,6 +36,7 @@
 ///    while a plaintext form the user **configured** is **refused**, because
 ///    §5's rule is that selection never silently substitutes.
 library;
+// Section references: D11
 
 import 'dart:typed_data';
 

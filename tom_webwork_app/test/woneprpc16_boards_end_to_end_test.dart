@@ -205,7 +205,7 @@ final _rowB = WebworkSectionListPanel.sectionKey(
 /// [text] inside the board pane.
 ///
 /// Scoped, because the Boards **panel** on the left lists the same todos the
-/// board's cards carry — that is what the §9 area is for — so a bare
+/// board's cards carry — that is what the D8 §9 area is for — so a bare
 /// `find.text` matches the panel row as well as the card and the drag would
 /// start from whichever the tree happened to order first.
 Finder _inBoard(String text) => find.descendant(
@@ -309,7 +309,7 @@ void main() {
     );
 
     // D8 §7.1: the column's single-valued facet becomes an edit on the item,
-    // applied through the §3.3 write-through, and the card is un-pinned from
+    // applied through the D8 §3.3 write-through, and the card is un-pinned from
     // every manual column.
     expect(
       _itemsOf(app).firstWhere((t) => t.id == 'i1').status,
@@ -389,8 +389,8 @@ void main() {
     final store = app.annotations!.storeFor(_locatorA)!;
 
     // Anchored on the todo section, not on the board: a board's scope is every
-    // section of its document **except itself** (§5.2), so a card anchored on
-    // the board would be invisible to its own columns.
+    // section of its document **except itself** (D8 §6.1), so a card anchored
+    // on the board would be invisible to its own columns.
     await store.addTodo(
       _idTodosA,
       TomAnnotatedTodo(
@@ -414,9 +414,9 @@ void main() {
       _inBoard('Celebrate').first,
     );
 
-    // The §3.3 write-through routed the edit to the store the todo came from,
-    // not to a section body — which is the whole reason the board asks the
-    // index to change a todo by id instead of editing what it is rendering.
+    // The D8 §3.3 write-through routed the edit to the store the todo came
+    // from, not to a section body — which is the whole reason the board asks
+    // the index to change a todo by id instead of editing what it is rendering.
     expect(
       store.annotationsFor(_idTodosA).todos.single.item.status,
       TomTodoStatus.completed,

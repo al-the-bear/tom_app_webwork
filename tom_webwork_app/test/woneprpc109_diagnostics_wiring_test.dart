@@ -6,14 +6,14 @@
 ///
 ///  1. **the root binds it at all** — one field, which is the whole reason
 ///     every producer takes the port rather than reaching for a logger;
-///  2. **a run appends a `script.run` line to a file on disk**, so the §7.6
+///  2. **a run appends a `script.run` line to a file on disk**, so the D32 §7.6
 ///     audit line outlives the process that made it;
 ///  3. **no line carries content** — not the script's source, not a section
-///     body. §7.1's redaction rule is the one property a log can violate
+///     body. D3 §7.1's redaction rule is the one property a log can violate
 ///     silently, and the only place it can be checked is against real output
 ///     from real producers.
 ///
-/// It also pins the §7.1 sentence nobody else can: the location lives in
+/// It also pins the D3 §7.1 sentence nobody else can: the location lives in
 /// **device** settings, which means the root both honours one stated there and
 /// publishes the default when none is.
 ///
@@ -140,7 +140,7 @@ void main() {
       isNot(contains(_canary)),
       reason:
           'neither the script source nor the value it returned nor the '
-          'headline it wrote may reach the file (§7.1)',
+          'headline it wrote may reach the file (D3 §7.1)',
     );
     expect(
       raw,
@@ -170,7 +170,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final log = '${dir.path}/logs/webwork.log';
-    // Two assertions, because §7.1 is two sentences. The root *uses* the
+    // Two assertions, because D3 §7.1 is two sentences. The root *uses* the
     // location — read off the shell, which is where a user meets it — and it
     // *publishes* it, so a reader who cannot open the settings container can
     // still find the log.
@@ -269,7 +269,7 @@ void main() {
       await device.save();
 
       // Re-read the way the root does, and check the value survives a round trip
-      // through the §3.4-deterministic YAML the file is.
+      // through the D1 §3.4-deterministic YAML the file is.
       final reread = TomDeviceSettings(
         locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
         storage: const TomLocalFileSystemStorage(),
@@ -298,8 +298,8 @@ void main() {
     expect(log.path, sink.path);
     expect(log.failure, isNull);
 
-    // Read live, not captured: §7.1's location arrives after the first frame,
-    // and a failure arrives whenever the disk says so.
+    // Read live, not captured: D3 §7.1's location arrives after the first
+    // frame, and a failure arrives whenever the disk says so.
     sink.path = '${dir.path}/moved.log';
     expect(log.path, '${dir.path}/moved.log');
 

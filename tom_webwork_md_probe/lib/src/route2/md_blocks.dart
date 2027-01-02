@@ -1,7 +1,7 @@
 /// Route 2 of the MD Browser probe: a Markdown document as blocks, each with
 /// the source lines it came from, so a decision on one block rewrites only
-/// those lines (the guarded line edit of the page protocol, § 6.1, without a
-/// page in between).
+/// those lines (the guarded line edit of the page protocol, section 6.1,
+/// without a page in between).
 library;
 
 /// What a block is.
@@ -28,7 +28,7 @@ class MdQuestionOption {
   final bool bold;
 }
 
-/// What a question block holds (SOM § 11.9.2).
+/// What a question block holds (SOM section 11.9.2).
 class MdQuestion {
   const MdQuestion({
     required this.id,

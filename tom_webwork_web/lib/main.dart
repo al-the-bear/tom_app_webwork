@@ -51,7 +51,7 @@ Future<void> main() async {
   // file of the packages this application mounts (buildkit :tom-resources).
   await webworkInstallTextResources('assets/resources/tom_webwork_web_en.json');
   // The reader's time zone, the device's: a time a text formats reads in it,
-  // as the calendar's days do (D9 §3.2). The time-zone database is set up
+  // as the calendar's days do (D9 §3 rule 2). The time-zone database is set up
   // with it (fetched in a browser).
   await tomSetReaderTimeZone();
   // The grades every component presents: the packages' defaults. Webwork
@@ -116,7 +116,7 @@ Future<void> main() async {
 /// * **AI.** Absent. Both D13 §2.3 transports are local processes — a VS Code
 ///   server on a port, a Node child — and a browser tab can start neither. The
 ///   controller's default provider reports unavailable, which is the truthful
-///   state and disables every §5 affordance rather than offering one that fails.
+///   state and disables every D13 §5 affordance rather than offering one that fails.
 ///
 /// What is *not* different is the shell, the content views, the sync loop and
 /// the merge view: they are the same objects the desktop root builds, which is
@@ -163,9 +163,9 @@ class WebworkWebApp extends StatefulWidget {
   final AgentAuditLog auditLog;
 
   /// D33 §3's analyzer-backed script editor, as [main] opened it, or null for
-  /// a session without one: `script` sections then keep the §3.7 editor. No
+  /// a session without one: `script` sections then keep the D33 §3.7 editor. No
   /// script runs in a browser — this root links no host — but a script is
-  /// still written here, and authoring assistance is what §3 is for.
+  /// still written here, and authoring assistance is what D33 §3 is for.
   final WebworkScriptEditorOpening? scriptEditor;
 
   const WebworkWebApp({
@@ -235,9 +235,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   /// The D3 §7.1 sink for the browser build.
   ///
   /// In-memory and bounded, and unlike the desktop root that is where it
-  /// *stays*: §7.1's device-local rolling file needs a filesystem, which a tab
-  /// does not have. So this is not a placeholder — it is the browser's answer,
-  /// and records here live for the session.
+  /// *stays*: D3 §7.1's device-local rolling file needs a filesystem, which a
+  /// tab does not have. So this is not a placeholder — it is the browser's
+  /// answer, and records here live for the session.
   ///
   /// `WebworkAppState.diagnosticsLog` is correspondingly **not** bound below,
   /// so the Settings area's Diagnostics section is absent rather than offering
@@ -429,8 +429,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
             _unlocked && await _settings.persistIdentity(identity),
       ),
       // `ai` is deliberately omitted: the controller's default provider reports
-      // unavailable, and both §2.3 transports are local processes a browser tab
-      // cannot start.
+      // unavailable, and both D13 §2.3 transports are local processes a browser
+      // tab cannot start.
     );
     // D4 §2.10: the notification history is device-local, in IndexedDB
     // beside the journal; an entry about an encrypted document stays in memory.

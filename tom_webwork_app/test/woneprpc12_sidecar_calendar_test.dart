@@ -1,11 +1,12 @@
-/// woneprpc12 — the D9 §6.1 sidecar half of the calendar, through the **app**.
+/// woneprpc12 — the D9 §5 sidecar half of the calendar, through the **app**.
 ///
-/// `WebworkEventIndex` merges a calendar section's own §5.3 appointments with
-/// the folder's D11 annotation appointments, and the model-level tests have
-/// covered that since `woneprpb4`. What had never been asserted is that the
-/// composition root actually hands the store to the index, and that the view's
-/// read-only rule for a sidecar-sourced event (D-WONEPRPB4-7) is reachable at
-/// all — a branch nothing could enter while no sidecar event could appear.
+/// `WebworkEventIndex` merges a calendar section's own appointments (strategy
+/// section 5.3) with the folder's D11 annotation appointments, and the
+/// model-level tests have covered that since `woneprpb4`. What had never been
+/// asserted is that the composition root actually hands the store to the index,
+/// and that the view's read-only rule for a sidecar-sourced event
+/// (D-WONEPRPB4-7) is reachable at all — a branch nothing could enter while no
+/// sidecar event could appear.
 ///
 /// It is an app test rather than a calendars one because the thing under test
 /// is the **wiring**: `registerWebworkContentViews` is the only place that
@@ -32,7 +33,7 @@ const locator = '/folder/a.webwork';
 /// The app registers the calendar with no `initialFocusedDay`, so the view
 /// opens on **today** — which is the right default and means a fixture must be
 /// on today to be on the day list at all. Both instants are built from the
-/// local date for the same reason the calendar reads local days (D9 §3.2).
+/// local date for the same reason the calendar reads local days (D9 §3 rule 2).
 /// Read when a test builds its fixture, not when the file loads: a run that
 /// passes midnight would otherwise put the fixture on yesterday.
 DateTime get _today {
@@ -40,10 +41,11 @@ DateTime get _today {
   return DateTime(now.year, now.month, now.day);
 }
 
-/// The section's own §5.3 appointment, at 09:00 **local**.
+/// The section's own appointment (strategy section 5.3), at 09:00 **local**.
 DateTime get sectionStart => _today.add(const Duration(hours: 9)).toUtc();
 
-/// The folder's §6.1 sidecar appointment, anchored on a *text* section.
+/// The folder's sidecar appointment (strategy section 6.1), anchored on a
+/// *text* section.
 DateTime get sidecarStart => _today.add(const Duration(hours: 14)).toUtc();
 
 final class _MemoryStore extends TomAnnotationStoreBase {
@@ -185,9 +187,10 @@ void main() {
     await openCalendar(t);
 
     expect(find.text('Standup'), findsOneWidget,
-        reason: 'the calendar section\'s own §5.3 appointment');
+        reason: 'the calendar section\'s own appointment (strategy section '
+            '5.3)');
     expect(find.text('Chapter review'), findsOneWidget,
-        reason: 'D9 §6.1: the folder\'s sidecar appointment is on the same '
+        reason: 'D9 §5: the folder\'s sidecar appointment is on the same '
             'calendar — the aggregation is the whole point of the index, and '
             'the composition root is the only place that can supply its other '
             'half');

@@ -105,7 +105,7 @@ void main() {
     );
     expect(find.byKey(webworkAiTabBodyKey), findsNothing);
 
-    // A §5 action, through the shell's own controller.
+    // A D13 §5 action, through the shell's own controller.
     final summary = app.ai.start(
       webworkAiRequest(
         task: WebworkAiTask.summarize,

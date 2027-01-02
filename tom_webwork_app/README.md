@@ -49,7 +49,7 @@ This root binds them.
 - **The D32 script host** — `WebworkD4rtScriptHost`, built by name here for
   the reason the AI provider is: `tom_webwork_ui` consumes `WebworkScriptHost`
   from core and may name neither this implementation nor the interpreter behind
-  it (S26, arc §5 rule 4). This root **owns its teardown**: the host holds a
+  it (S26, arc section 5 rule 4). This root **owns its teardown**: the host holds a
   resident worker isolate, so a root that built one and never released it would
   leak it for the life of the process, silently — an isolate leak is invisible
   to a test framework, which is why the host carries `isDisposed` and why the
@@ -59,7 +59,7 @@ This root binds them.
 - **The D3 §7.1 diagnostics log** — a `TomFileDiagnostics` under
   `<dataDirectory>/logs/webwork.log`, bound at **one field** and handed to every
   producer. That single binding is the whole reason each of them takes the port
-  rather than reaching for a logger. §7.1 puts the *location* in device
+  rather than reaching for a logger. D3 §7.1 puts the *location* in device
   settings, which are read after the first frame, so the root starts at its own
   default and then reconciles in both directions: a device file that states a
   path wins (that is the only way a user has to move the log), and one that
@@ -84,7 +84,7 @@ This root binds them.
   drag the KDBX layer and an HTTP stack into every build, including the browser
   one, which registers neither. It never *chooses* a backend
   (`tomResolveAnnotationBackend` already did, inside the controller, from the
-  settings), and it reads no settings of its own: the §4.2 form the settings
+  settings), and it reads no settings of its own: the D11 §4.2 form the settings
   ask for is handed to it with the backend. It builds what was chosen and
   **refuses** when it cannot, raising
   `TomAnnotationBackendUnavailable` rather than falling back to a sidecar —
@@ -185,7 +185,7 @@ root (`woneqr54_sync_boot_test.dart`).
 
 Within the hydration, the order is dictated by the D3 key hierarchy rather than
 by preference: **container → key store → key hydrate → groups**. The container's
-own key is not a P8 key — §1.4 mints it into the platform secret store precisely
+own key is not a P8 key — D3 §1.4 mints it into the platform secret store precisely
 so the `keys` group can live *inside* the container — so hydrating the key
 controller first would find nothing and then unlock nothing. The key store is
 **adopted**, not assigned (`WebworkKeyController.adoptStore`): a key the prompt
@@ -230,7 +230,7 @@ journal that missed the one save it was there for.
 (`openWebworkDartScriptEditor` from `tom_webwork_views`, over this root's
 generated `SummaryScopes.initialize`) and passes the result in as
 `scriptEditor`. When the scope fails to load or fails the start-up probe,
-there is no editor: script sections keep the §3.7 plain editor, and the reason
+there is no editor: script sections keep the D33 §3.7 plain editor, and the reason
 is logged as `script.editor.unavailable`.
 
 The scope is `buildkit.yaml`'s `dart-editor-bundler:` block, built from the
@@ -244,12 +244,12 @@ editor reaches its internal APIs (D33 §3.6).
 
 Two more tests hold D33 §3 here. `test/woneqr49_shared_summary_store_test.dart`
 opens two script sections side by side and checks that both analyse over the
-one parsed model start-up registered (§3.3).
+one parsed model start-up registered (D33 §3.3).
 `test/woneqr49_editor_licence_path_test.dart` reads the `LICENSE` of every
 package on the editor's transitive path — resolved from this app's package
 configuration, from `tom_dart_analysis`, so `tom_dart_editor`, `tom_editors_shared`, `tom_forge_core`,
 the webview fork and everything pub.dev supplies below them — and fails on a
-missing or non-permissive one (§3.6). A package of the Flutter SDK is judged
+missing or non-permissive one (D33 §3.6). A package of the Flutter SDK is judged
 by the SDK's licence. The audit is `tom_test_support`'s
 (`licence_audit.dart`); Webforge runs it over the packages it resolves. Run
 `flutter pub get` first: the configuration is what it reads.
@@ -351,7 +351,7 @@ the container path.
 
 **The build ships no `node_modules` and nothing of the Agent SDK.** Anthropic's
 Claude Agent SDK is proprietary; the user installs it under Anthropic's terms
-by pressing Install in the §8 notice, which runs `npm ci` from the shipped
+by pressing Install in the D13 §8 notice, which runs `npm ci` from the shipped
 lockfile into the app's data folder (`<app-data>/ai/`). See `tom_core_agentic`'s `agent_sdk.dart`
 README, "Installing the server" — the page the notice links to.
 
@@ -501,8 +501,8 @@ flutter test integration_test -d macos
 
 Both are host capabilities the shell borrows, and both are implemented in
 `tom_host_ui` (`package:tom_host_ui/desktop.dart`), which documents the
-mechanisms: the print path writes the §8 HTML to a scratch file and hands it to
-the OS opener, and the clipboard places both §7 flavors in one act.
+mechanisms: the print path writes the D5 §8 HTML to a scratch file and hands it to
+the OS opener, and the clipboard places both D5 §7 flavors in one act.
 `tom_webwork_desktop` binds the clipboard to this application's channel. What is this package's own is the native
 half of the clipboard on Linux and Windows — the runners answer the
 `tom_webwork_app/clipboard` channel — and the test profiles `clipboard-linux`
@@ -570,7 +570,7 @@ WebworkAppState buildDesktopRoot() {
   // 1. Which key store (P8). It starts in-session and is replaced with the D3
   //    §1.2 `keys` group once the settings container is open — that group lives
   //    *inside* `settings.webwork.kdbx`, so there is nothing to bind until the
-  //    §1.4 bootstrap has minted the key that opens it. Two providers, because
+  //    D3 §1.4 bootstrap has minted the key that opens it. Two providers, because
   //    documents and collaboration sidecars have independent defaults — and
   //    held by name, because the controller is typed on the KDBX-free port
   //    while the codec and the stores below need the binding itself.
@@ -626,10 +626,10 @@ WebworkAppState buildDesktopRoot() {
     ),
     // 3. Which D11 collaboration backends exist. The controller does the folder
     //    scoping and the refcounting; only the factory knows the transports —
-    //    and only the factory runs §4.1 discovery, so it also returns whatever
+    //    and only the factory runs D11 §4.1 discovery, so it also returns whatever
     //    that discovery found worth reporting.
     //    It never *chooses* a backend (the controller already resolved that
-    //    from the §5 pin) and it never substitutes one: a missing GitHub token
+    //    from the D11 §5 pin) and it never substitutes one: a missing GitHub token
     //    raises, which the shell shows, rather than quietly writing review
     //    comments into a file beside the document.
     annotations: TomAnnotationController(
