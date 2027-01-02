@@ -1757,10 +1757,10 @@ packages:
     dependency: transitive
     description:
       name: tom_core_server
-      sha256: a4e2a3f5a06a8801c505615dcc3f8a159ced2603d037b75e6dc2e96b7d1d9b2a
+      sha256: a27a68196173efb5e11dbc89a51d469a4710c06748023ddeed067102166da484
       url: "https://pub.dev"
     source: hosted
-    version: "1.56.0"
+    version: "1.57.0"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -2411,7 +2411,7 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_v0"
       relative: true
     source: path
-    version: "1.31.1"
+    version: "1.32.0"
   tom_spec_engine:
     dependency: transitive
     description:
